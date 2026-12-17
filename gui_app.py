@@ -158,6 +158,22 @@ class Api:
             print(f"開啟目錄失敗: {e}")
             return False
 
+    def open_user_manual(self):
+        """使用系統預設瀏覽器開啟單檔離線 HTML 使用說明書。"""
+        filename = "Partvera_使用說明書.html"
+        candidates = [
+            os.path.join(self._get_base_path(), filename),
+            os.path.join(getattr(sys, "_MEIPASS", self._get_base_path()), filename),
+        ]
+        for path in candidates:
+            if path and os.path.isfile(path):
+                try:
+                    os.startfile(os.path.abspath(path))
+                    return {"success": True, "path": os.path.abspath(path)}
+                except Exception as exc:
+                    return {"success": False, "message": f"無法開啟使用說明書：{exc}"}
+        return {"success": False, "message": f"找不到使用說明書檔案（{filename}）。"}
+
     def inspect_file(self, file_path):
         """在 150ms 內極速預檢 Excel 檔案健康度 (工作表數、大小、名稱清單)"""
         if not file_path or not os.path.exists(file_path):
@@ -619,6 +635,7 @@ if __name__ == '__main__':
         api.run_task,
         api.inspect_file,
         api.open_output_folder,
+        api.open_user_manual,
         api.settings_get,
         api.settings_save,
         api.mail_get_data,

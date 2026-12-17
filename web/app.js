@@ -2045,6 +2045,16 @@ function initializeWorkspace() {
   setTheme(preference('theme') === 'dark' ? 'dark' : 'light');
   setSound(preference('sound') !== 'off');
   activateTask(preference('task') || 'bom', { remember: false });
+  byId('btn-open-manual')?.addEventListener('click', async () => {
+    if (!bridge()?.open_user_manual) {
+      toast('請在 Partvera Windows 視窗中開啟使用說明書，或直接開啟 Partvera_使用說明書.html。');
+      return;
+    }
+    const res = await bridge().open_user_manual();
+    if (!res?.success) {
+      toast(res?.message || '找不到使用說明書檔案（Partvera_使用說明書.html）。', 'warning');
+    }
+  });
   byId('btn-open-folder').addEventListener('click', () => openOutputFolder());
   byId('btn-open-result').addEventListener('click', () => openOutputFolder(outputPath));
   byId('btn-theme-toggle').addEventListener('click', () => {

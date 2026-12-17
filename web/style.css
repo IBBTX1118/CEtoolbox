@@ -145,6 +145,7 @@ button, input, textarea, select, main, .console-scroll { scrollbar-color: var(--
 [data-icon="copy"] { --icon: "\e8c8"; }
 [data-icon="delete"] { --icon: "\e74d"; }
 [data-icon="warn"] { --icon: "\e7ba"; }
+[data-icon="help"] { --icon: "\e897"; }
 
 .app-header {
   display: flex;

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Python = (Join-Path $PSScriptRoot 'clean_env/Scripts/python.exe'),
     [string[]]$PackagePath
 )
@@ -53,6 +53,10 @@ $appTemplates = Join-Path $app 'templates'
 New-Item -ItemType Directory -Path $appTemplates | Out-Null
 foreach ($template in $templates) {
     Copy-Item -LiteralPath $template.FullName -Destination $appTemplates
+}
+$manual = Join-Path $project 'Partvera_使用說明書.html'
+if (Test-Path -LiteralPath $manual -PathType Leaf) {
+    Copy-Item -LiteralPath $manual -Destination $app
 }
 $archive = Join-Path $release "Partvera-$stamp.zip"
 Compress-Archive -LiteralPath $app -DestinationPath $archive
