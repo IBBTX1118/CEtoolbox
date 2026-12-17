@@ -1,0 +1,13 @@
+build/
+dist/
+clean_env/
+__pycache__/
+*.pyc
+*.pyo
+workbooks/
+archive/
+cleanyourtv/
+prototype/
+.vscode/
+*.log
+~$*.xlsx

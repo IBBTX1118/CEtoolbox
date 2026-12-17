@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Partvera</title>
+  <link rel="icon" href="partvera.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div id="app">
+    <header class="app-header">
+      <div class="brand">
+        <img src="partvera.png" width="46" height="46" alt="">
+        <div>
+          <div class="brand-name">Partvera</div>
+          <div class="brand-subtitle">Component Reliability Workbench</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-open-folder" class="button button-quiet" type="button">
+          <span class="glyph" data-icon="folder" aria-hidden="true"></span><span>工作目錄</span>
+        </button>
+        <span class="toolbar-divider" aria-hidden="true"></span>
+        <button id="btn-sound-toggle" class="button button-icon" type="button" title="提示音" aria-label="提示音" aria-pressed="true">
+          <span class="glyph" data-icon="sound" aria-hidden="true"></span>
+        </button>
+        <button id="btn-theme-toggle" class="button button-icon" type="button" title="深色模式" aria-label="深色模式" aria-pressed="false">
+          <span class="glyph" data-icon="theme" aria-hidden="true"></span>
+        </button>
+      </div>
+    </header>
+
+    <div id="workspace" class="workspace">
+      <aside class="sidebar">
+        <nav id="task-nav" aria-label="工作流程"></nav>
+      </aside>
+      <main id="content" class="content" aria-label="任務工作區"></main>
+      <section id="console-drawer" class="console-drawer" aria-labelledby="console-title" hidden>
+        <header class="console-header">
+          <div class="console-heading">
+            <h2 id="console-title">執行日誌</h2>
+            <span id="log-count-badge" class="count">0</span>
+          </div>
+          <div class="console-actions">
+            <div class="filters" role="group" aria-label="篩選日誌">
+              <button id="filter-all" class="button filter" type="button" aria-pressed="true">全部</button>
+              <button id="filter-warn-err" class="button filter" type="button" aria-pressed="false">警告與錯誤 <span id="warn-err-count">0</span></button>
+            </div>
+            <button id="btn-next-err" class="button button-quiet" type="button" hidden>下一個異常 <span id="err-jump-idx">0</span>/<span id="err-jump-total">0</span></button>
+            <button id="btn-copy-logs" class="button button-icon" type="button" title="複製日誌" aria-label="複製日誌"><span class="glyph" data-icon="copy" aria-hidden="true"></span></button>
+            <button id="btn-clear-logs" class="button button-icon" type="button" title="清除日誌" aria-label="清除日誌"><span class="glyph" data-icon="delete" aria-hidden="true"></span></button>
+            <button id="btn-console-close" class="button button-icon" type="button" title="收合日誌" aria-label="收合日誌"><span class="glyph" data-icon="close" aria-hidden="true"></span></button>
+          </div>
+        </header>
+        <div id="console-scroll" class="console-scroll" tabindex="0" aria-label="日誌內容">
+          <div id="console-stream" class="console-stream"></div>
+        </div>
+        <button id="new-msg-bubble" class="button button-secondary new-messages" type="button" hidden>查看新訊息 ↓</button>
+      </section>
+    </div>
+
+    <footer id="status-bar" class="status-bar" data-state="idle">
+      <div class="status-main">
+        <span class="status-dot" aria-hidden="true"></span>
+        <div class="status-message" role="status">
+          <strong id="status-label">就緒</strong>
+          <span id="status-detail">選取來源檔後即可開始。</span>
+        </div>
+      </div>
+      <div id="task-metrics" class="task-metrics" hidden>
+        <div id="progress-track" class="progress-track" role="progressbar" aria-label="任務進度" aria-valuemin="0" aria-valuemax="100">
+          <div id="progress-bar" class="progress-fill"></div>
+        </div>
+        <span id="progress-percent" class="status-value" aria-hidden="true">—</span>
+        <span id="task-timer" class="status-value" aria-label="執行時間">00:00</span>
+      </div>
+      <div class="status-actions">
+        <button id="btn-mail-handoff" class="button button-secondary" type="button" hidden>
+          <span class="glyph" data-icon="mail" aria-hidden="true"></span>建立郵件草稿
+        </button>
+        <button id="btn-open-result" class="button button-secondary" type="button" hidden>
+          <span class="glyph" data-icon="folder" aria-hidden="true"></span>開啟輸出位置
+        </button>
+        <button id="btn-status-drawer" class="button button-quiet" type="button" aria-controls="console-drawer" aria-expanded="false">
+          <span class="glyph" data-icon="log" aria-hidden="true"></span>執行日誌
+        </button>
+        <button id="btn-interrupt" class="button button-danger-outline" type="button" hidden>取消執行</button>
+      </div>
+    </footer>
+  </div>
+
+  <template id="task-template">
+    <article class="task-panel" hidden>
+      <header class="task-header">
+        <span class="task-mark"><span class="glyph" aria-hidden="true"></span></span>
+        <div class="task-heading"><h1></h1><p></p></div>
+        <button class="button button-secondary scan-button" type="button">
+          <span class="glyph" data-icon="refresh" aria-hidden="true"></span>重新偵測
+        </button>
+      </header>
+      <section class="work-card source-card">
+        <header class="section-header"><h2>輸入檔案</h2><p>拖放檔案到對應欄位，或使用瀏覽選取。</p></header>
+        <div class="file-fields"></div>
+      </section>
+      <div class="task-settings"></div>
+      <section class="work-card output-card">
+        <span class="output-icon"><span class="glyph" data-icon="output" aria-hidden="true"></span></span>
+        <div class="output-content">
+          <h2 class="output-label">預計輸出</h2>
+          <div class="output-name"></div>
+          <p class="output-path"></p>
+          <p class="output-extra" hidden></p>
+        </div>
+        <button class="button button-primary btn-run" type="button">
+          <span class="glyph" data-icon="play" aria-hidden="true"></span><span class="run-label"></span>
+        </button>
+      </section>
+    </article>
+  </template>
+
+  <template id="file-template">
+    <div class="file-field">
+      <div class="field-heading"><label></label><span class="field-detail"></span></div>
+      <div class="dropzone">
+        <span class="file-icon"><span class="glyph" data-icon="file" aria-hidden="true"></span></span>
+        <div class="file-value">
+          <input class="file-input" type="text" readonly>
+          <div class="file-insights" aria-live="polite"></div>
+        </div>
+        <button class="button button-icon button-clear" type="button" title="清除檔案" aria-label="清除檔案" hidden>
+          <span class="glyph" data-icon="close" aria-hidden="true"></span>
+        </button>
+        <button class="button button-secondary browse-button" type="button">瀏覽</button>
+      </div>
+      <p class="field-warning" hidden></p>
+    </div>
+  </template>
+
+  <template id="bom-fields">
+    <section class="work-card options-card" aria-labelledby="options-title">
+      <header class="section-header"><h2 id="options-title">轉換設定</h2></header>
+      <div class="settings-grid">
+        <div>
+          <label for="pcode">專案代碼</label>
+          <input id="pcode" type="text" placeholder="從來源檔名推算">
+        </div>
+        <div>
+          <label for="start_row">Test Plan 起始寫入列</label>
+          <input id="start_row" type="number" min="1" step="1" value="5">
+        </div>
+      </div>
+      <details id="bom-analysis" class="bom-analysis" hidden>
+        <summary><span>轉換預覽</span><span id="bom-analysis-status" role="status"></span></summary>
+        <p id="bom-analysis-error" class="field-warning" hidden></p>
+        <div id="bom-source-list" class="bom-source-list"></div>
+        <ul id="bom-output-list" class="bom-output-list"></ul>
+      </details>
+    </section>
+  </template>
+
+  <template id="critical-fields">
+    <section class="work-card options-card" aria-labelledby="critical-title">
+      <header class="section-header"><h2 id="critical-title">外觀件選擇</h2></header>
+      <div class="settings-grid">
+        <div>
+          <label for="critical-project">專案代碼</label>
+          <input id="critical-project" type="text" maxlength="31" placeholder="從 Test Plan 標題帶入" required>
+        </div>
+      </div>
+      <div class="critical-toolbar">
+        <p id="critical-status" role="status">選取 Test Plan 後顯示外觀件。</p>
+        <label id="critical-toggle" hidden><input id="critical-all" type="checkbox"> 全選</label>
+      </div>
+      <div id="critical-list" class="critical-list" tabindex="0" aria-label="外觀件候選清單" hidden></div>
+    </section>
+  </template>
+
+  <template id="mail-panel-template">
+    <article class="task-panel mail-panel" hidden>
+      <header class="task-header">
+        <span class="task-mark"><span class="glyph" data-icon="mail" aria-hidden="true"></span></span>
+        <div class="task-heading">
+          <h1 id="task-title-mail" tabindex="-1">郵件草稿</h1>
+          <p>管理信件範本、常用變數與供應商通訊錄，並一鍵建立帶附件的 Outlook 草稿。</p>
+        </div>
+        <div class="mail-header-actions">
+          <button id="mail-btn-import" class="button button-secondary" type="button">匯入設定</button>
+          <button id="mail-btn-export" class="button button-secondary" type="button">匯出設定</button>
+        </div>
+      </header>
+
+      <div class="mail-subtabs" role="tablist" aria-label="郵件助手分頁">
+        <button class="mail-subtab" type="button" role="tab" data-subtab="compose" aria-selected="true">建立草稿</button>
+        <button class="mail-subtab" type="button" role="tab" data-subtab="templates" aria-selected="false">範本管理</button>
+        <button class="mail-subtab" type="button" role="tab" data-subtab="presets" aria-selected="false">常用清單</button>
+        <button class="mail-subtab" type="button" role="tab" data-subtab="contacts" aria-selected="false">供應商通訊錄</button>
+      </div>
+
+      <!-- 次頁籤 1: 建立草稿 -->
+      <section id="mail-pane-compose" class="mail-subpane" role="tabpanel">
+        <div class="mail-split">
+          <section class="work-card mail-card">
+            <header class="section-header mail-card-head">
+              <div><h2>信件範本與變數</h2><p>填寫變數或選取供應商，自動帶入對應信箱。</p></div>
+              <button id="mail-clear-draft" class="button button-quiet" type="button">清空草稿</button>
+            </header>
+            <div class="mail-field">
+              <label for="mail-template-select">信件範本</label>
+              <select id="mail-template-select" class="mail-input"></select>
+            </div>
+            <div id="mail-vars-container" class="mail-vars"></div>
+            <div class="settings-grid mail-rcpt-grid">
+              <div class="mail-field">
+                <label for="mail-compose-to">收件人 (To)</label>
+                <input id="mail-compose-to" class="mail-input" type="text" placeholder="多組信箱以分號 ; 區隔">
+              </div>
+              <div class="mail-field">
+                <label for="mail-compose-cc">副本 (Cc)</label>
+                <input id="mail-compose-cc" class="mail-input" type="text" placeholder="選填">
+              </div>
+            </div>
+            <div class="mail-field">
+              <div class="field-heading">
+                <label>附件檔案</label>
+                <button id="mail-attach-browse" class="button button-secondary browse-button" type="button">加入附件</button>
+              </div>
+              <div id="mail-attach-dropzone" class="dropzone mail-attach-drop">
+                <span class="file-icon"><span class="glyph" data-icon="attach" aria-hidden="true"></span></span>
+                <div class="file-value">
+                  <div class="file-input mail-attach-hint">拖放檔案至此，或按右側「加入附件」</div>
+                  <div id="mail-attach-summary" class="file-insights">尚未附加檔案</div>
+                </div>
+              </div>
+              <ul id="mail-attach-list" class="mail-attach-list"></ul>
+            </div>
+            <div class="mail-compose-footer">
+              <label class="mail-check"><input id="mail-preserve-sig" type="checkbox" checked> 保留 Outlook 原生簽名檔</label>
+              <button id="mail-btn-create" class="button button-primary" type="button">
+                <span class="glyph" data-icon="mail" aria-hidden="true"></span><span>在 Outlook 中建立草稿</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="work-card mail-card mail-preview-card">
+            <header class="section-header mail-card-head">
+              <div><h2>即時郵件預覽</h2><p>確認替換結果與收件人後直接送出草稿。</p></div>
+              <div class="mail-copy-actions">
+                <button id="mail-copy-subject" class="button button-secondary browse-button" type="button">複製主旨</button>
+                <button id="mail-copy-body" class="button button-secondary browse-button" type="button">複製內文</button>
+              </div>
+            </header>
+            <div class="mail-field">
+              <label>主旨預覽</label>
+              <div id="mail-preview-subject" class="mail-preview-box mail-preview-subject">尚未選擇範本</div>
+            </div>
+            <div class="mail-preview-tags">
+              <span id="mail-preview-to" class="mail-tag">To: (無)</span>
+              <span id="mail-preview-cc" class="mail-tag">Cc: (無)</span>
+              <span id="mail-preview-att" class="mail-tag">附件: 0 個</span>
+            </div>
+            <div class="mail-field mail-preview-body-wrap">
+              <label>內文預覽</label>
+              <div id="mail-preview-body" class="mail-preview-box mail-preview-body">尚未選擇範本</div>
+            </div>
+            <div class="mail-preview-foot">
+              <span>僅支援傳統 Outlook 桌面版（Classic Outlook）</span>
+              <span id="mail-preview-stats">0 字元</span>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- 次頁籤 2: 範本管理 -->
+      <section id="mail-pane-templates" class="mail-subpane" role="tabpanel" hidden>
+        <div class="mail-manage-grid">
+          <section class="work-card mail-card">
+            <header class="section-header mail-card-head">
+              <div><h2>範本清單</h2><p>拖移項目可調整排列順序</p></div>
+              <button id="mail-tpl-new" class="button button-secondary browse-button" type="button">+ 新增</button>
+            </header>
+            <ul id="mail-tpl-list" class="mail-drag-list" aria-label="郵件範本清單"></ul>
+          </section>
+          <section class="work-card mail-card">
+            <header class="section-header mail-card-head">
+              <div><h2 id="mail-tpl-editor-title">編輯範本</h2><p>使用 {變數名稱} 建立動態填寫欄位</p></div>
+              <div class="mail-copy-actions">
+                <button id="mail-tpl-dup" class="button button-secondary browse-button" type="button">複製</button>
+                <button id="mail-tpl-del" class="button button-danger-outline browse-button" type="button">刪除</button>
+              </div>
+            </header>
+            <div class="mail-field">
+              <label for="mail-tpl-name">範本名稱</label>
+              <input id="mail-tpl-name" class="mail-input" type="text" placeholder="例如：Rel. part level test plan">
+            </div>
+            <div class="mail-field">
+              <label for="mail-tpl-subject">郵件主旨</label>
+              <input id="mail-tpl-subject" class="mail-input" type="text" placeholder="例如：{專案名稱} {NPI階段} - {供應商}">
+            </div>
+            <div class="settings-grid mail-rcpt-grid">
+              <div class="mail-field">
+                <label for="mail-tpl-to">預設收件人 (To)</label>
+                <input id="mail-tpl-to" class="mail-input" type="text" placeholder="選填">
+              </div>
+              <div class="mail-field">
+                <label for="mail-tpl-cc">預設副本 (Cc)</label>
+                <input id="mail-tpl-cc" class="mail-input" type="text" placeholder="選填">
+              </div>
+            </div>
+            <div class="mail-field">
+              <label for="mail-tpl-body">郵件內文</label>
+              <textarea id="mail-tpl-body" class="mail-textarea" rows="8" placeholder="輸入信件內容，需要替換的地方請用 {變數名稱}"></textarea>
+            </div>
+            <div class="mail-editor-actions">
+              <button id="mail-tpl-save" class="button button-primary" type="button">儲存範本</button>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- 次頁籤 3: 常用清單 -->
+      <section id="mail-pane-presets" class="mail-subpane" role="tabpanel" hidden>
+        <div class="mail-manage-grid">
+          <section class="work-card mail-card">
+            <header class="section-header mail-card-head">
+              <div><h2>變數群組</h2><p>供應商清單與通訊錄同步</p></div>
+            </header>
+            <div class="mail-add-row mail-add-row-inline">
+              <input id="mail-preset-var-input" class="mail-input" type="text" placeholder="新增變數名稱（如：日期）">
+              <button id="mail-preset-new" class="button button-secondary browse-button" type="button">新增</button>
+            </div>
+            <ul id="mail-preset-list" class="mail-drag-list" aria-label="常用變數群組"></ul>
+          </section>
+          <section class="work-card mail-card">
+            <header class="section-header mail-card-head">
+              <div><h2 id="mail-preset-title">清單項目</h2><p>拖移項目即可調整順序並即時儲存</p></div>
+              <button id="mail-preset-del" class="button button-danger-outline browse-button" type="button">刪除變數</button>
+            </header>
+            <div class="mail-add-row">
+              <textarea id="mail-preset-add-input" class="mail-input mail-add-textarea" rows="2" placeholder="輸入新項目（支援貼上多行一次新增）"></textarea>
+              <button id="mail-preset-add-btn" class="button button-secondary" type="button">新增項目</button>
+            </div>
+            <ul id="mail-preset-items" class="mail-drag-list mail-drag-items" aria-label="常用清單項目"></ul>
+          </section>
+        </div>
+      </section>
+
+      <!-- 次頁籤 4: 供應商通訊錄 -->
+      <section id="mail-pane-contacts" class="mail-subpane" role="tabpanel" hidden>
+        <div class="mail-manage-grid">
+          <section class="work-card mail-card">
+            <header class="section-header mail-card-head">
+              <div><h2>供應商名冊</h2><p>拖移廠商即可同步調整排序</p></div>
+            </header>
+            <div class="mail-add-row mail-add-row-inline">
+              <input id="mail-contact-add-input" class="mail-input" type="text" placeholder="快速新增供應商名稱">
+              <button id="mail-contact-add-btn" class="button button-secondary browse-button" type="button">新增</button>
+            </div>
+            <ul id="mail-contact-list" class="mail-drag-list" aria-label="供應商通訊錄清單"></ul>
+          </section>
+          <section class="work-card mail-card">
+            <header class="section-header mail-card-head">
+              <div><h2 id="mail-contact-vendor-title">選擇供應商</h2><p id="mail-contact-count">支援分號、逗號或換行分隔多個信箱</p></div>
+              <button id="mail-contact-clear" class="button button-danger-outline browse-button" type="button">清除信箱</button>
+            </header>
+            <div class="mail-field">
+              <label for="mail-contact-emails">預設收件信箱 (To)</label>
+              <textarea id="mail-contact-emails" class="mail-textarea" rows="9" placeholder="例如：&#10;user1@vendor.com;&#10;user2@vendor.com"></textarea>
+            </div>
+            <div class="mail-editor-actions">
+              <button id="mail-contact-save" class="button button-primary" type="button">儲存信箱設定</button>
+            </div>
+          </section>
+        </div>
+      </section>
+    </article>
+  </template>
+
+  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <span class="confirm-icon"><span class="glyph" data-icon="warn" aria-hidden="true"></span></span>
+      <h2 id="confirm-title">清理這個工作簿的定義名稱？</h2>
+      <p>Partvera 會移除損壞或可能衝突的定義名稱，並儲存至原始檔案。</p>
+      <div class="confirm-file">
+        <strong id="confirm-file-name"></strong>
+        <span id="confirm-file-path"></span>
+      </div>
+      <div class="confirm-actions">
+        <button class="button button-secondary" type="submit" value="cancel" autofocus>取消</button>
+        <button class="button button-danger" type="submit" value="confirm">清理並儲存</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+</body>
+</html>
