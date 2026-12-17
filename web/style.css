@@ -676,6 +676,8 @@ button, input, textarea, select, main, .console-scroll { scrollbar-color: var(--
 .mail-add-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; margin-bottom: 10px; }
 .mail-add-textarea { min-height: 46px; resize: vertical; }
 .mail-add-row-inline { align-items: center; }
+.mail-contact-search { margin-bottom: 10px; }
+.mail-contact-count-warn { color: var(--warning) !important; font-weight: 620; }
 
 .mail-drag-list {
   list-style: none;

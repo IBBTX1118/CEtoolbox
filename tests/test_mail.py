@@ -14,6 +14,7 @@ class TestMailHelpers(unittest.TestCase):
     def test_normalize_recipients_splits_dedupes_and_preserves_order(self):
         raw = "Alice@a.com, bob@b.com;\nALICE@a.com\r\ncarol@c.com; ;"
         self.assertEqual(normalize_recipients(raw), "Alice@a.com; bob@b.com; carol@c.com")
+        self.assertEqual(normalize_recipients("a@x.com；b@x.com，c@x.com、A@x.com"), "a@x.com; b@x.com; c@x.com")
         self.assertEqual(normalize_recipients(""), "")
 
     def test_manager_migrates_legacy_templates_and_syncs_vendor_order(self):

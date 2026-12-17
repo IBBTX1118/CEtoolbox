@@ -64,12 +64,12 @@ DEFAULT_MAIL_DATA: dict[str, Any] = {
 
 
 def normalize_recipients(raw: str) -> str:
-    """正規化收件人清單：切分分號、逗號與換行，去除空白並大小寫無關去重。"""
+    """正規化收件人清單：切分半／全形分號、逗號、頓號與換行，去除空白並大小寫無關去重。"""
     if not raw:
         return ""
     seen: set[str] = set()
     cleaned: list[str] = []
-    for part in re.split(r"[;,\r\n]+", str(raw)):
+    for part in re.split(r"[;；,，、\r\n]+", str(raw)):
         addr = part.strip()
         if not addr:
             continue

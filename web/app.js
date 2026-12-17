@@ -786,15 +786,31 @@ function validateTask(id, args) {
   return true;
 }
 
-function confirmInPlace(path) {
+function confirmAction({ title, message, name = '', detail = '', confirmText = '確認' }) {
   const dialog = byId('confirm-dialog');
   if (dialog.open) return Promise.resolve(false);
-  byId('confirm-file-name').textContent = basename(path);
-  byId('confirm-file-path').textContent = path;
+  dialog.querySelector('h2').textContent = title;
+  dialog.querySelector('p').textContent = message;
+  const dangerBtn = dialog.querySelector('.button-danger');
+  if (dangerBtn) dangerBtn.textContent = confirmText;
+  const fileBox = dialog.querySelector('.confirm-file');
+  if (fileBox) fileBox.hidden = !name && !detail;
+  byId('confirm-file-name').textContent = name;
+  byId('confirm-file-path').textContent = detail;
   dialog.returnValue = 'cancel';
   dialog.showModal();
   return new Promise(resolve => {
     dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true });
+  });
+}
+
+function confirmInPlace(path) {
+  return confirmAction({
+    title: '清理這個工作簿的定義名稱？',
+    message: 'Partvera 會移除損壞或可能衝突的定義名稱，並儲存至原始檔案。',
+    name: basename(path),
+    detail: path,
+    confirmText: '清理並儲存',
   });
 }
 
@@ -1086,7 +1102,7 @@ async function syncSettingsFromBackend() {
       const localSound = preference('sound');
       if (localSound === 'on' || localSound === 'off') migrate.sound = localSound;
     }
-    if (remote.task && Object.hasOwn(TASKS, remote.task)) {
+    if (remote.task && Object.hasOwn(tasks, remote.task)) {
       if (activeTask !== remote.task) activateTask(remote.task, { remember: false });
       try { localStorage.setItem('partvera.task', remote.task); } catch {}
     } else {
@@ -1128,6 +1144,7 @@ const mailState = {
   editingTplId: null,
   selectedPreset: '供應商',
   selectedVendor: null,
+  contactQuery: '',
   draft: {
     templateId: '',
     vars: {},
@@ -1139,10 +1156,12 @@ const mailState = {
   },
 };
 
+const EMAIL_FORMAT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function splitRecipients(raw) {
   const seen = new Set();
   const out = [];
-  for (const part of String(raw || '').split(/[;,\r\n]+/)) {
+  for (const part of String(raw || '').split(/[;；,，、\r\n]+/)) {
     const addr = part.trim();
     if (!addr) continue;
     const key = addr.toLowerCase();
@@ -1152,6 +1171,10 @@ function splitRecipients(raw) {
     }
   }
   return out;
+}
+
+function findInvalidEmails(raw) {
+  return splitRecipients(raw).filter(addr => !EMAIL_FORMAT_RE.test(addr));
 }
 
 function applyMailDraftObject(saved) {
@@ -1340,6 +1363,7 @@ function renderMailAttachments() {
     remove.type = 'button';
     remove.className = 'button button-icon drag-remove';
     remove.title = '移除附件';
+    remove.setAttribute('aria-label', `移除附件 ${basename(path)}`);
     remove.append(makeGlyph('close'));
     remove.addEventListener('click', () => {
       mailState.draft.attachments.splice(idx, 1);
@@ -1493,6 +1517,7 @@ function renderMailPresetItems() {
     remove.type = 'button';
     remove.className = 'button button-icon drag-remove';
     remove.title = '移除項目';
+    remove.setAttribute('aria-label', `移除項目 ${value}`);
     remove.append(makeGlyph('close'));
     remove.addEventListener('click', async event => {
       event.stopPropagation();
@@ -1536,20 +1561,39 @@ async function savePresetOptions(key, options) {
   return true;
 }
 
+function updateVendorCountStatus(raw, { unsaved = false } = {}) {
+  const countEl = byId('mail-contact-count');
+  const count = splitRecipients(raw).length;
+  const invalid = findInvalidEmails(raw);
+  countEl.classList.toggle('mail-contact-count-warn', invalid.length > 0);
+  if (invalid.length) {
+    countEl.textContent = `偵測到 ${invalid.length} 筆格式異常信箱（例：${invalid[0]}），請檢查 @ 與網域`;
+  } else if (count) {
+    countEl.textContent = unsaved ? `已輸入 ${count} 組收件信箱（尚未儲存）` : `已設定 ${count} 組收件信箱`;
+  } else {
+    countEl.textContent = unsaved ? '尚未設定信箱' : '尚未設定信箱（分號、逗號或換行分隔）';
+  }
+}
+
 function renderMailContactList() {
   const list = byId('mail-contact-list');
   list.replaceChildren();
-  const vendors = mailState.presets['供應商'] || [];
-  if (!vendors.includes(mailState.selectedVendor)) mailState.selectedVendor = vendors[0] || null;
+  const allVendors = mailState.presets['供應商'] || [];
+  if (!allVendors.includes(mailState.selectedVendor)) mailState.selectedVendor = allVendors[0] || null;
+  const query = mailState.contactQuery.trim().toLowerCase();
+  const vendors = query
+    ? allVendors.filter(v => v.toLowerCase().includes(query) || String(mailState.contacts[v] || '').toLowerCase().includes(query))
+    : allVendors;
   for (const vendor of vendors) {
     const emails = splitRecipients(mailState.contacts[vendor] || '');
     const li = document.createElement('li');
     li.className = 'drag-item' + (vendor === mailState.selectedVendor ? ' active' : '');
-    li.draggable = true;
+    li.draggable = !query;
     li.dataset.key = vendor;
     const handle = document.createElement('span');
     handle.className = 'drag-handle';
-    handle.textContent = '⠿';
+    handle.textContent = query ? '·' : '⠿';
+    if (query) handle.title = '清除搜尋後可拖移排序';
     const label = document.createElement('span');
     label.className = 'drag-label';
     label.textContent = vendor;
@@ -1564,6 +1608,7 @@ function renderMailContactList() {
   else {
     byId('mail-contact-vendor-title').textContent = '尚未新增供應商';
     byId('mail-contact-emails').value = '';
+    byId('mail-contact-count').classList.remove('mail-contact-count-warn');
     byId('mail-contact-count').textContent = '請先新增供應商或於常用清單建立名冊';
   }
 }
@@ -1573,8 +1618,7 @@ function loadVendorContact(vendor, { renderList = true } = {}) {
   byId('mail-contact-vendor-title').textContent = vendor;
   const raw = mailState.contacts[vendor] || '';
   byId('mail-contact-emails').value = raw;
-  const count = splitRecipients(raw).length;
-  byId('mail-contact-count').textContent = count ? `已設定 ${count} 組收件信箱` : '尚未設定信箱（分號、逗號或換行分隔）';
+  updateVendorCountStatus(raw, { unsaved: false });
   if (renderList) renderMailContactList();
 }
 
@@ -1729,6 +1773,10 @@ function initMailModule() {
       toast('請在 Partvera Windows 視窗中建立 Outlook 草稿。');
       return;
     }
+    const invalid = [...findInvalidEmails(mailState.draft.to), ...findInvalidEmails(mailState.draft.cc)];
+    if (invalid.length) {
+      toast(`提醒：偵測到疑似異常信箱（${invalid[0]}），仍將嘗試建立草稿。`, 'warning');
+    }
     const btn = byId('mail-btn-create');
     const labelSpan = btn.querySelector('span:last-child') || btn;
     const origText = labelSpan.textContent;
@@ -1825,6 +1873,15 @@ function initMailModule() {
   });
   byId('mail-tpl-del').addEventListener('click', async () => {
     if (!mailState.editingTplId || !bridge()?.mail_delete_template) return;
+    const tpl = mailState.templates.find(item => item.id === mailState.editingTplId);
+    const ok = await confirmAction({
+      title: '刪除此信件範本？',
+      message: '刪除後將從本機設定移除此範本內容。',
+      name: tpl?.name || '未命名範本',
+      detail: tpl?.subject || '',
+      confirmText: '刪除範本',
+    });
+    if (!ok) return;
     const res = await bridge().mail_delete_template(mailState.editingTplId);
     if (res?.success) {
       mailState.editingTplId = null;
@@ -1856,6 +1913,12 @@ function initMailModule() {
   byId('mail-preset-del').addEventListener('click', async () => {
     const key = mailState.selectedPreset;
     if (key === '供應商') return;
+    const ok = await confirmAction({
+      title: `刪除「${key}」常用清單？`,
+      message: '將一併移除此變數底下所有預設選項。',
+      confirmText: '刪除變數',
+    });
+    if (!ok) return;
     if (bridge()?.mail_delete_preset) {
       const res = await bridge().mail_delete_preset(key);
       if (res?.success === false) {
@@ -1894,6 +1957,10 @@ function initMailModule() {
     renderMailComposeVars();
     toast('已更新供應商排序。');
   });
+  byId('mail-contact-search').addEventListener('input', event => {
+    mailState.contactQuery = event.target.value;
+    renderMailContactList();
+  });
   byId('mail-contact-add-btn').addEventListener('click', async () => {
     const input = byId('mail-contact-add-input');
     const name = input.value.trim();
@@ -1905,23 +1972,28 @@ function initMailModule() {
     }
   });
   byId('mail-contact-emails').addEventListener('input', event => {
-    const count = splitRecipients(event.target.value).length;
-    byId('mail-contact-count').textContent = count ? `已輸入 ${count} 組收件信箱（尚未儲存）` : '尚未設定信箱';
+    updateVendorCountStatus(event.target.value, { unsaved: true });
   });
   byId('mail-contact-save').addEventListener('click', async () => {
     const vendor = mailState.selectedVendor;
     if (!vendor) return;
-    const emails = byId('mail-contact-emails').value;
+    const raw = byId('mail-contact-emails').value;
+    const normalized = splitRecipients(raw).join('; ');
+    const invalid = findInvalidEmails(normalized);
     if (bridge()?.mail_set_vendor_contact) {
-      const res = await bridge().mail_set_vendor_contact(vendor, emails);
+      const res = await bridge().mail_set_vendor_contact(vendor, normalized);
       if (res?.success === false) {
         toast('儲存收件信箱失敗，請確認本機寫入權限。', 'warning');
         return;
       }
     }
-    mailState.contacts[vendor] = emails.trim();
+    mailState.contacts[vendor] = normalized;
     loadVendorContact(vendor);
-    toast(`已儲存「${vendor}」收件信箱。`);
+    if (invalid.length) {
+      toast(`已儲存「${vendor}」信箱，但「${invalid[0]}」格式疑有錯誤。`, 'warning');
+    } else {
+      toast(`已儲存「${vendor}」收件信箱。`);
+    }
   });
   byId('mail-contact-clear').addEventListener('click', async () => {
     const vendor = mailState.selectedVendor;
@@ -2004,6 +2076,12 @@ function initializeWorkspace() {
     const scroll = event.currentTarget;
     consoleAtBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight <= 20;
     if (consoleAtBottom) byId('new-msg-bubble').hidden = true;
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !byId('console-drawer').hidden && !byId('confirm-dialog')?.open) {
+      toggleDrawer(false);
+      byId('btn-status-drawer').focus();
+    }
   });
   document.addEventListener('dragover', event => event.preventDefault());
   document.addEventListener('drop', event => event.preventDefault());
