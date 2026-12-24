@@ -3,30 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CE Design Review — 資料庫檢索與 BOM 風險核對</title>
+  <title>Riskora — 資料庫檢索與 BOM 風險核對</title>
+  <link rel="icon" href="/web/riskora.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
-    <!-- Minimal Top Navigation Bar (No Sidebar!) -->
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
-            <rect width="32" height="32" rx="8" fill="url(#ceGrad)"/>
-            <path d="M9.5 16.5L13.8 20.8L22.8 11.2" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <defs>
-              <linearGradient id="ceGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#2757bd"/>
-                <stop offset="1" stop-color="#14919b"/>
-              </linearGradient>
-            </defs>
-          </svg>
-        </div>
+        <img src="/web/riskora.svg" alt="" width="42" height="42">
         <div class="brand-meta">
-          <span class="brand-title">CE Design Review</span>
-          <span class="brand-sub">物料風險資料庫與 BOM 核對</span>
+          <span class="brand-title">Riskora</span>
+          <span class="brand-sub">Design Review Workbench</span>
         </div>
       </div>
 
@@ -68,12 +57,12 @@
         <div class="filter-primary-row">
           <div class="search-wrap">
             <svg class="ico search-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.5 12.5 17 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            <input id="db-q" type="search" placeholder="搜尋 SN、關鍵字、失效機理、標準編號、參考型號（支援多詞空白分隔，如：Pogo Pin 電鍍）">
+            <input id="db-q" type="search" aria-label="搜尋風險資料庫" placeholder="搜尋編號、失效機制、標準或型號，例如 Pogo Pin 電鍍">
           </div>
 
           <label class="chip-toggle" for="db-pending-only">
             <input id="db-pending-only" type="checkbox">
-            <span>僅待CE確認</span>
+            <span>待 CE 確認</span>
           </label>
 
           <button id="btn-db-adv-toggle" class="btn btn-ghost" type="button" aria-expanded="false" aria-controls="db-adv-panel">
@@ -83,13 +72,10 @@
 
           <button id="btn-db-reset" class="btn btn-secondary" type="button">重設</button>
 
-          <div class="result-counter">
-            <strong id="db-result-count">0</strong>
-            <span>筆結果</span>
-          </div>
+
         </div>
 
-        <div id="db-cat-pills" class="cat-pills" role="group" aria-label="材質分類快篩"></div>
+
 
         <div id="db-adv-panel" class="adv-grid" hidden>
           <div class="field">
@@ -131,7 +117,15 @@
       </section>
 
       <div class="master-detail">
+        <aside class="glass-card categories">
+          <h2 class="pane-label">物料分類</h2>
+          <div id="db-cat-pills" class="cat-pills" role="group" aria-label="材質分類快篩"></div>
+        </aside>
         <section class="glass-card list-pane" aria-label="資料庫條目清單">
+          <div class="pane-label"><h2>審查項目</h2><div class="result-counter">
+            <strong id="db-result-count">0</strong>
+            <span>筆結果</span>
+          </div></div>
           <div id="db-list-body" class="list-scroll">
             <div class="empty-state">載入資料庫中…</div>
           </div>
@@ -140,7 +134,7 @@
         <aside id="db-detail-pane" class="glass-card detail-pane" aria-live="polite">
           <div id="db-detail-empty" class="empty-state">
             <svg class="ico-xl" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 9h8M8 13h8M8 17h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-            <p>點選左側任一條目，檢視完整風險失效、失效機制（Lesson Learn）、建議驗證測試、工業標準與參考圖示。</p>
+            <p>調整搜尋條件後，即可檢視風險與建議測試。</p>
           </div>
           <div id="db-detail-body" class="detail-scroll" hidden></div>
         </aside>
@@ -166,19 +160,20 @@
       <section id="bom-import-card" class="glass-card import-card">
         <div class="import-head">
           <div>
-            <h2>導入新專案 BOM 與測試需求</h2>
-            <p>唯讀高速解析 ME BOM（支援多色版、垂直合併、MESH 與 OpenXML 部品縮圖）及選填 Rel. Test Plan。</p>
+            <h2>BOM 風險核對</h2>
+            <p>請至少選擇一份檔案。搭配測試計畫可檢查測試缺口。</p>
           </div>
           <label class="chip-toggle" for="bom-use-path">
             <input id="bom-use-path" type="checkbox">
-            <span>使用本機路徑（大檔免上傳）</span>
+            <span>使用本機路徑</span>
           </label>
         </div>
 
         <div class="import-grid">
           <div class="import-slot">
-            <div class="slot-label">ME BOM 工作簿（.xlsx）</div>
+            <div class="slot-label">ME BOM（.xlsx）</div>
             <div id="dz-bom" class="dropzone" tabindex="0">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M4 14h16M10 9v11"/></svg>
               <input id="file-bom" type="file" accept=".xlsx" hidden>
               <div class="dz-text">
                 <strong id="dz-bom-title">拖放或點擊選擇 ME BOM .xlsx</strong>
@@ -193,8 +188,9 @@
           </div>
 
           <div class="import-slot">
-            <div class="slot-label">Rel. Test Plan（.xlsx，選填）</div>
+            <div class="slot-label">Rel. Test Plan（.xlsx）</div>
             <div id="dz-tp" class="dropzone" tabindex="0">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H5v17h14V4h-3M9 2h6v5H9zM8 14l3 3 5-6"/></svg>
               <input id="file-tp" type="file" accept=".xlsx" hidden>
               <div class="dz-text">
                 <strong id="dz-tp-title">拖放或點擊選擇 Test Plan .xlsx</strong>
@@ -213,6 +209,7 @@
               <label for="bom-proj-name">專案名稱（選填）</label>
               <input id="bom-proj-name" type="text" placeholder="預設自動從檔名帶入">
             </div>
+            <button id="btn-return-audit" class="btn btn-secondary" type="button" hidden>返回上次結果</button>
             <button id="btn-run-audit" class="btn btn-primary btn-run" type="button">
               <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5 15.5 10 6 15.5V4.5Z" fill="currentColor"/></svg>
               <span>開始核對</span>
@@ -315,6 +312,10 @@
         </aside>
       </div>
     </main>
+    <footer class="statusbar">
+      <span>本機處理 · 原始檔唯讀</span>
+      <span id="keys"><kbd>/</kbd> 搜尋　<kbd>↑</kbd> <kbd>↓</kbd> 切換項目</span>
+    </footer>
   </div>
 
   <!-- Image Lightbox -->

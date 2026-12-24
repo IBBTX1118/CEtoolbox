@@ -1025,7 +1025,7 @@ def _run_batch_cli(args: argparse.Namespace) -> int:
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CE Design Review Checklist 互動式風險示警工作台")
+    parser = argparse.ArgumentParser(description="Riskora 互動式風險示警工作台")
     parser.add_argument("--port", type=int, default=0, help="HTTP 伺服器連接埠（預設自動分配可用連接埠）")
     parser.add_argument("--headless", action="store_true", help="僅啟動本機 HTTP 伺服器（不開啟視窗或瀏覽器）")
     parser.add_argument("--browser", action="store_true", help="啟動後使用系統預設瀏覽器開啟工作台")
@@ -1080,7 +1080,7 @@ def main(argv: list[str] | None = None) -> int:
             width, height, min_size = _initial_window_size()
             bridge_api = DesktopBridgeApi()
             window = webview.create_window(
-                title="CE Design Review — 資料庫檢索與 BOM 風險核對",
+                title="Riskora — 資料庫檢索與 BOM 風險核對",
                 url=url,
                 width=max(width, 1320),
                 height=max(height, 840),

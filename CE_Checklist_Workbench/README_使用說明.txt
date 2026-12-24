@@ -1,12 +1,12 @@
-CE Design Review 工作台（資料庫檢索與 BOM 風險核對）— 使用說明
+Riskora 工作台（資料庫檢索與 BOM 風險核對）— 使用說明
 ================================================================
 
 1. 啟動方式
-   - 直接雙擊執行 `CE_Checklist_Workbench.exe`，無需安裝 Python。
+   - 直接雙擊執行 `Riskora.exe`，無需安裝 Python。
    - 若環境無法開啟內建視窗（WebView2），會自動改用系統預設瀏覽器開啟。
 
 2. 資料夾結構（請整包解壓縮使用，勿單獨移出 .exe）
-   - `CE_Checklist_Workbench.exe`：主程式
+   - `Riskora.exe`：主程式
    - `Checklist\CE Design Review Checklist -Material Application_T.xlsx`：正式版 SSOT 資料庫（Rev T，共 119 筆）
    - `exports\`：報告匯出預設輸出位置（首次匯出時自動建立）
    - `_internal\`：程式執行環境與離線備援資料（請勿修改）

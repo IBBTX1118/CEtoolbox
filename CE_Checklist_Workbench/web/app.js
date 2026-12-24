@@ -51,12 +51,13 @@
     localStorage.setItem("ce_theme", theme);
     const isDark = theme === "dark";
     $("btn-theme").setAttribute("aria-pressed", String(isDark));
-    $("ico-moon").hidden = isDark;
-    $("ico-sun").hidden = !isDark;
+    $("ico-moon").toggleAttribute("hidden", isDark);
+    $("ico-sun").toggleAttribute("hidden", !isDark);
   }
 
   function switchPage(page) {
     state.page = page;
+    $("keys").hidden = page !== "db";
     $("page-db").hidden = page !== "db";
     $("page-bom").hidden = page !== "bom";
     $("tab-btn-db").setAttribute("aria-selected", String(page === "db"));
@@ -99,20 +100,44 @@
     $(id).innerHTML = (values || []).map((v) => `<option value="${esc(v)}">`).join("");
   }
 
+  const categoryIcons = {
+    "": "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+    "金屬": "M3 15l4-8h10l4 8-4 3H7zM7 7l4 8h10M3 15h8",
+    "塑膠橡膠": "M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
+    "皮革編織品": "M3 7h18M3 12h18M3 17h18M7 3v18M12 3v18M17 3v18",
+    "包裝": "M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 4l9 5",
+    "線材接頭": "M8 3v5M16 3v5M5 8h14v2a7 7 0 0 1-14 0zM12 17v5",
+    "PCB.FPC": "M3 4h18v16H3zM3 9h8v6h4M16 8h1M7 15h1",
+    "Switch": "M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6zM16 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4",
+    "EE": "M5 5h14v14H5zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3M9 9h6v6H9z",
+    "輔材/膠黏劑": "M12 2Q4 12 5 15a7 7 0 0 0 14 0Q20 12 12 2zM9 15l2 2",
+  };
+
+  function syncCategories() {
+    document.querySelectorAll(".cat-pill").forEach(btn => {
+      const active = btn.dataset.cat === state.activeCategory;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+
   function renderCategoryPills(categories) {
     const wrap = $("db-cat-pills");
     const all = ["", ...(categories || [])];
     wrap.innerHTML = all
       .map((cat) => {
         const label = cat || "全部分類";
-        const active = state.activeCategory === cat ? "active" : "";
-        return `<button class="cat-pill ${active}" type="button" data-cat="${esc(cat)}">${esc(label)}</button>`;
+        const path = Object.hasOwn(categoryIcons, cat) ? categoryIcons[cat] : categoryIcons[""];
+        return `<button class="cat-pill" type="button" data-cat="${esc(cat)}">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>
+          ${esc(label)}</button>`;
       })
       .join("");
+    syncCategories();
     wrap.querySelectorAll(".cat-pill").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.activeCategory = btn.dataset.cat || "";
-        wrap.querySelectorAll(".cat-pill").forEach((b) => b.classList.toggle("active", b === btn));
+        syncCategories();
         fetchChecklist();
       });
     });
@@ -133,7 +158,9 @@
     fetchTimer = setTimeout(fetchChecklist, 150);
   }
 
+  let queryId = 0;
   async function fetchChecklist() {
+    const id = ++queryId;
     updateAdvBadge();
     const params = new URLSearchParams({
       q: $("db-q").value.trim(),
@@ -151,6 +178,7 @@
       const res = await fetch(`/api/checklist?${params.toString()}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if (id !== queryId) return;
       state.dbItems = data.items || [];
       if (data.facets && !Object.keys(state.facets).length) {
         state.facets = data.facets;
@@ -171,7 +199,9 @@
 
   function renderDbList() {
     const body = $("db-list-body");
+    body.scrollTop = 0;
     if (!state.dbItems.length) {
+      renderDbDetail();
       body.innerHTML = `<div class="empty-state">找不到符合條件的條目，請試著放寬篩選關鍵字。</div>`;
       return;
     }
@@ -185,7 +215,7 @@
         const sevCls = sev === "High" ? "tag-high" : sev === "Medium" ? "tag-med" : "tag-info";
         const pendingTag = it.is_pending_ce ? `<span class="tag tag-med">待確認</span>` : "";
         return `
-          <div class="db-row ${active}" data-sn="${esc(it.sn)}" role="button" tabindex="0">
+          <div class="db-row ${active}" data-sn="${esc(it.sn)}" role="button" aria-pressed="${Boolean(active)}" tabindex="${active ? 0 : -1}">
             <div>
               <div class="db-row-sn">${esc(it.sn)}</div>
               <div class="db-row-cat">${esc(it.category_name)}</div>
@@ -205,7 +235,11 @@
     body.querySelectorAll(".db-row").forEach((row) => {
       const select = () => {
         state.selectedSn = row.dataset.sn;
-        body.querySelectorAll(".db-row").forEach((r) => r.classList.toggle("active", r === row));
+        body.querySelectorAll(".db-row").forEach(r => {
+          r.classList.toggle("active", r === row);
+          r.setAttribute("aria-pressed", String(r === row));
+          r.tabIndex = r === row ? 0 : -1;
+        });
         renderDbDetail();
       };
       row.addEventListener("click", select);
@@ -229,6 +263,7 @@
     $("db-detail-empty").hidden = true;
     const body = $("db-detail-body");
     body.hidden = false;
+    body.scrollTop = 0;
 
     const sev = item.default_severity || "Medium";
     const sevCls = sev === "High" ? "tag-high" : sev === "Medium" ? "tag-med" : "tag-info";
@@ -337,6 +372,7 @@
     });
     zone.addEventListener("click", () => input.click());
     zone.addEventListener("keydown", (e) => {
+      if (e.target !== zone) return;
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         input.click();
@@ -373,6 +409,13 @@
     const parts = r.matched_parts || [];
     if (!excl || excl.size === 0) return parts;
     return parts.filter((mp) => !excl.has(mp.part_key || `${mp.sheet}::${mp.row}`));
+  }
+
+  function showAuditResults() {
+    $("bom-import-card").hidden = true;
+    $("bom-compact-bar").hidden = false;
+    $("bom-workspace").hidden = false;
+    $("page-bom").scrollTop = 0;
   }
 
   async function runAudit() {
@@ -440,9 +483,7 @@
         .filter(Boolean)
         .join("  ·  ");
 
-      $("bom-import-card").hidden = true;
-      $("bom-compact-bar").hidden = false;
-      $("bom-workspace").hidden = false;
+      showAuditResults();
 
       $("kpi-parts").textContent = String(s.unique_parts_evaluated ?? s.total_parts ?? 0);
       $("kpi-risks").textContent = String((data.risks || []).length);
@@ -944,6 +985,31 @@
     });
 
     // Page 1 listeners
+    document.addEventListener("keydown", e => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
+          document.querySelector("dialog[open]") || e.target.matches("input,select,textarea")) return;
+      if ($("page-db").hidden && !e.target.closest(".page-switch")) return;
+      if (e.key === "/" && !$("page-db").hidden) {
+        e.preventDefault();
+        $("db-q").select();
+      }
+      if (["ArrowLeft", "ArrowRight"].includes(e.key) && e.target.closest(".page-switch")) {
+        const other = document.querySelector('.page-pill[aria-selected="false"]');
+        other.click();
+        other.focus();
+      }
+      if (!$("page-db").hidden && ["ArrowDown", "ArrowUp"].includes(e.key)) {
+        const row = document.querySelector(".db-row.active");
+        if (!row) return;
+        e.preventDefault();
+        const next = e.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling;
+        if (next) {
+          next.click();
+          next.focus();
+          next.scrollIntoView({block: "nearest"});
+        }
+      }
+    });
     $("db-q").addEventListener("input", scheduleFetchChecklist);
     $("db-pending-only").addEventListener("change", fetchChecklist);
     ["db-scenario", "db-material", "db-process", "db-owner", "db-severity"].forEach((id) =>
@@ -965,7 +1031,7 @@
       ["db-scenario", "db-material", "db-process", "db-owner", "db-severity", "db-standard", "db-ref-model"].forEach(
         (id) => ($(id).value = "")
       );
-      document.querySelectorAll(".cat-pill").forEach((b) => b.classList.toggle("active", !b.dataset.cat));
+      syncCategories();
       fetchChecklist();
     });
 
@@ -986,7 +1052,11 @@
     });
 
     $("btn-run-audit").addEventListener("click", runAudit);
+    $("btn-return-audit").addEventListener("click", showAuditResults);
     $("btn-expand-import").addEventListener("click", () => {
+      $("bom-workspace").hidden = true;
+      $("bom-error").hidden = true;
+      $("btn-return-audit").hidden = false;
       $("bom-import-card").hidden = false;
       $("bom-compact-bar").hidden = true;
     });

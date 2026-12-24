@@ -21,7 +21,7 @@ if (Test-Path -LiteralPath $release) { throw "Release path already exists: $rele
 New-Item -ItemType Directory -Path $work, $release -Force | Out-Null
 
 $pyInstallerArgs = @(
-    '--onedir', '--windowed', '--noupx', '--name', 'CE_Checklist_Workbench',
+    '--onedir', '--windowed', '--noupx', '--name', 'Riskora',
     '--icon', (Join-Path $project 'web\app_icon.ico'),
     '--version-file', (Join-Path $project 'file_version_info.txt'),
     '--distpath', $release, '--workpath', $work, '--specpath', $work,
@@ -39,6 +39,7 @@ $pyInstallerArgs = @(
     '--add-data', ((Join-Path $project 'web\app.js') + ';web'),
     '--add-data', ((Join-Path $project 'web\style.css') + ';web'),
     '--add-data', ((Join-Path $project 'web\app_icon.ico') + ';web'),
+    '--add-data', ((Join-Path $project 'web\riskora.svg') + ';web'),
     '--add-data', ((Join-Path $project 'assets\img_1_2_pogo_deflection.png') + ';assets'),
     '--add-data', ((Join-Path $project 'assets\img_1_11_ni_release.png') + ';assets'),
     '--add-data', ((Join-Path $project 'data\checklist.json') + ';data')
@@ -54,9 +55,9 @@ finally {
     $env:PYINSTALLER_CONFIG_DIR = $previousCache
 }
 
-$app = Join-Path $release 'CE_Checklist_Workbench'
-if (-not (Test-Path -LiteralPath (Join-Path $app 'CE_Checklist_Workbench.exe') -PathType Leaf)) {
-    throw "Packaged CE_Checklist_Workbench.exe was not found in $app."
+$app = Join-Path $release 'Riskora'
+if (-not (Test-Path -LiteralPath (Join-Path $app 'Riskora.exe') -PathType Leaf)) {
+    throw "Packaged Riskora.exe was not found in $app."
 }
 
 $appChecklist = Join-Path $app 'Checklist'
@@ -73,6 +74,6 @@ foreach ($rm in $readmes) {
     Copy-Item -LiteralPath $rm.FullName -Destination $app
 }
 
-$archive = Join-Path $release "CE_Checklist_Workbench-$stamp.zip"
+$archive = Join-Path $release "Riskora-$stamp.zip"
 Compress-Archive -LiteralPath $app -DestinationPath $archive -Force
 Write-Output $archive

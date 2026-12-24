@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CE Design Review 工作台 使用說明書（Rev T）</title>
+  <title>Riskora 工作台 使用說明書（Rev T）</title>
   <style>
     :root {
       color-scheme: light;
@@ -461,7 +461,7 @@
           <path d="M5 12.5 9.5 17 19 7"/>
         </svg>
       </div>
-      <div class="brand-title">CE Design Review 使用說明書</div>
+      <div class="brand-title">Riskora 使用說明書</div>
       <span class="brand-ver">v1.0 · DB Rev T</span>
     </div>
     <div class="topbar-controls">
@@ -506,7 +506,7 @@
 
     <main class="main">
       <section class="hero">
-        <h1>CE Design Review — 物料風險資料庫與 BOM 核對工作台</h1>
+        <h1>Riskora — 物料風險資料庫與 BOM 核對工作台</h1>
         <p>專為 CE 工程師打造的離線桌面審查工具。將 119 筆物料失效經驗（含金屬、塑膠橡膠、皮革編織品、包裝、線材接頭、PCB/FPC、Switch、EE 與輔材/膠黏劑）與新專案 ME BOM 自動比對，協助提前預警高風險料件並一鍵產出可分享給各 RD 的風險摘要報告。</p>
         <div class="hero-pills">
           <span class="pill">免安裝 Python · 解壓即用</span>
@@ -520,7 +520,7 @@
       <section id="sec-quickstart" class="doc-section">
         <div class="section-head">
           <h2>1. 5 分鐘快速上手</h2>
-          <span>第一次開啟 CE Design Review 工作台前先看這裡</span>
+          <span>第一次開啟 Riskora 工作台前先看這裡</span>
         </div>
 
         <article class="doc-card">
@@ -537,7 +537,7 @@
             <div class="mini-box">
               <strong>啟動與上方工具列</strong>
               <ul class="steps-ol">
-                <li>雙擊 <code>CE_Checklist_Workbench.exe</code> 啟動。</li>
+                <li>雙擊 <code>Riskora.exe</code> 啟動。</li>
                 <li>中央膠囊按鈕切換兩大主畫面：<strong>「資料庫檢索」</strong>與<strong>「BOM 核對與摘要」</strong>。</li>
                 <li>右上角顯示資料庫連線狀態（正常綠燈顯示 <code>Rev T / 119 筆</code>）；右側兩顆圖示依序為<strong>「重新載入資料庫 (↻)」</strong>與<strong>「深色／淺色切換」</strong>。</li>
               </ul>
@@ -550,7 +550,7 @@
               <tr><th>檔案 / 資料夾</th><th>用途與注意事項</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>CE_Checklist_Workbench.exe</code></td><td>主程式執行檔，雙擊啟動。</td></tr>
+              <tr><td><code>Riskora.exe</code></td><td>主程式執行檔，雙擊啟動。</td></tr>
               <tr><td><code>Checklist\CE Design Review Checklist -Material Application_T.xlsx</code></td><td><strong>可編輯的單一真相來源（SSOT）資料庫</strong>。更新並存檔關閉後，點工作台右上角 <code>↻</code> 即可即時同步。</td></tr>
               <tr><td><code>CE_Checklist_Workbench_使用說明書.html</code></td><td>本互動式說明書（可用瀏覽器開啟搜尋或列印成 PDF）。</td></tr>
               <tr><td><code>exports\</code></td><td>匯出報告時的預設輸出目錄（首次匯出自動建立）。</td></tr>
@@ -572,7 +572,7 @@
 
         <article class="doc-card">
           <div class="flow-wrap">
-            <svg class="flow-svg" viewBox="0 0 880 250" role="img" aria-label="CE Design Review 標準審查流程圖">
+            <svg class="flow-svg" viewBox="0 0 880 250" role="img" aria-label="Riskora 標準審查流程圖">
               <defs>
                 <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                   <path d="M 0 1 L 10 5 L 0 9 z" class="flow-arrow"/>
@@ -649,12 +649,12 @@
           <p>用來快速回溯過往專案的物料失效案例（Lesson Learn）、建議驗證測試、工業標準與附圖，無需開啟 Excel 逐頁查找。</p>
           <div class="grid-2">
             <div class="mini-box">
-              <strong>搜尋與篩選方式</strong>
+              <strong>搜尋與篩選方式</strong><p>按 / 搜尋，離開輸入框後按 ↑ 或 ↓ 切換審查項目。窄視窗可橫向捲動分類列。</p>
               <ul class="steps-ol">
                 <li><strong>多詞關鍵字搜尋</strong>：支援空白分隔 AND 邏輯（例如輸入 <code>Pogo Pin 電鍍</code>），可同時搜尋 SN、風險失效、失效機制、標準編號與參考型號。</li>
-                <li><strong>材質分類快篩膠囊</strong>：點選 <code>金屬</code>、<code>塑膠橡膠</code>、<code>輔材/膠黏劑</code> 等 9 大分類一鍵篩選。</li>
+                <li><strong>物料分類側欄</strong>：點選 <code>金屬</code>、<code>塑膠橡膠</code>、<code>輔材/膠黏劑</code> 等 9 大分類一鍵篩選。</li>
                 <li><strong>進階篩選</strong>：展開後可細篩「零件/應用場景」、「材質細項」、「製程/表面處理」、「建議責任 RD」、「預設風險等級」、「工業標準」與「參考型號」。</li>
-                <li><strong>僅待CE確認</strong>：切換篩出未來若在 Excel 標記為待確認的新增條目（現行 Rev T 全數已確認為 0 筆）。</li>
+                <li><strong>待 CE 確認</strong>：切換篩出未來若在 Excel 標記為待確認的新增條目（現行 Rev T 全數已確認為 0 筆）。</li>
               </ul>
             </div>
             <div class="mini-box">
@@ -787,7 +787,7 @@
         <article class="doc-card">
           <details class="faq-item">
             <summary>雙擊 .exe 沒有出現視窗，或出現缺少 WebView2 訊息？</summary>
-            <p>程式內建自動退回機制：若無法啟動 WebView2 桌面視窗，會自動改用系統預設瀏覽器開啟。請確認防毒軟體未誤攔截 <code>CE_Checklist_Workbench.exe</code>，且已將壓縮包完整解壓縮（不要直接在壓縮檔內雙擊執行）。</p>
+            <p>程式內建自動退回機制：若無法啟動 WebView2 桌面視窗，會自動改用系統預設瀏覽器開啟。請確認防毒軟體未誤攔截 <code>Riskora.exe</code>，且已將壓縮包完整解壓縮（不要直接在壓縮檔內雙擊執行）。</p>
           </details>
           <details class="faq-item">
             <summary>右上角出現黃色提醒「Excel 無法開啟，已降級載入離線快取」？</summary>
