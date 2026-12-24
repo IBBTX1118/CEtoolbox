@@ -83,6 +83,14 @@ _CABLE_CONN_RE = re.compile(
     r"線材|线材|連接器|连接器|接頭|接头|插頭|插头|傳輸線|充電線)",
     re.I,
 )
+_NON_CONN_GUARD_RE = re.compile(
+    r"(?:sponge|foam|\beva\b|海綿|海棉|泡棉|\bfpc\b|軟板|软板|保護膜|protective)",
+    re.I,
+)
+_SILVER_PLATING_RE = re.compile(
+    r"(?:\bag\b|鍍銀|镀银|含銀|銀電鍍|電鍍銀|silver(?!\s*(?:paint|coat|ink|lacquer|漆|色)))",
+    re.I,
+)
 
 _PCB_FPC_BAT_RE = re.compile(r"(?:\bpcb\b|\bpcba\b|\bfpc\b|flex\s*circuit|軟板|软板|battery|batt\b|coin\s*cell|pouch\s*cell|電池|电池)", re.I)
 _NON_PCB_GUARD_RE = re.compile(
@@ -238,7 +246,12 @@ def _detect_part_categories(part: dict[str, Any]) -> set[str]:
         cats.add("皮革編織品")
     if _PKG_RE.search(ptype) or _PKG_RE.search(name):
         cats.add("包裝")
-    if _CABLE_CONN_RE.search(ptype) or (_CABLE_CONN_RE.search(name) and not is_explicit_plastic and not is_aux):
+    if _CABLE_CONN_RE.search(ptype) or (
+        _CABLE_CONN_RE.search(name)
+        and not is_explicit_plastic
+        and not is_aux
+        and not _NON_CONN_GUARD_RE.search(name)
+    ):
         cats.add("線材接頭")
     if "switch" in ptype or (_SWITCH_RE.search(name) and not is_explicit_plastic and not is_aux):
         cats.add("Switch")
@@ -430,7 +443,7 @@ def _match_part_to_item(
                 return True, 2, 2, reasons
             return False, 0, 0, []
         if sn == "1-12":
-            if is_magnet and re.search(r"(?:\bag\b|silver|鍍銀|镀银|含銀)", fin):
+            if is_magnet and _SILVER_PLATING_RE.search(fin):
                 return True, 3, 2, ["零件符合磁鐵", "鍍層含銀 (Ag) 硫化/遷移風險"]
             return False, 0, 0, []
         if sn == "1-13":
@@ -758,7 +771,7 @@ def _match_part_to_item(
                 return True, 2, 2, ["線材/連接器端子腐蝕與 SR 破裂風險"]
             return False, 0, 0, []
         if sn == "5-7":
-            if is_conn and re.search(r"(?:\bag\b|silver|鍍銀|含銀)", blob):
+            if is_conn and _SILVER_PLATING_RE.search(f"{fin} {mat}"):
                 return True, 3, 2, ["連接器鍍層含銀電化學遷移風險"]
             if is_conn:
                 return True, 1, 1, ["連接器鍍層含銀風險確認"]
@@ -770,7 +783,8 @@ def _match_part_to_item(
                 return True, 1, 1, ["連接器插拔力檢核"]
             return False, 0, 0, []
         if sn == "5-9":
-            if "dongle" in blob or (is_conn and re.search(r"(?:鐵|鉄|fe|steel|copper|銅)", mat)):
+            is_dongle_hw = "dongle" in blob and not _NON_CONN_GUARD_RE.search(name)
+            if is_dongle_hw or (is_conn and re.search(r"(?:鐵|鉄|\bfe\b|steel|copper|銅)", mat)):
                 return True, 2, 2, ["Dongle/鐵銅金屬外殼鹽霧腐蝕風險"]
             return False, 0, 0, []
         if sn == "5-10":

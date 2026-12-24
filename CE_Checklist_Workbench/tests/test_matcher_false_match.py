@@ -73,6 +73,57 @@ class TestPlatingDetectionNeedsWordBoundaries(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(score, 1, "non-plated spring must only get the weak (score 1) match")
 
+    def test_silver_paint_is_not_silver_plating_on_magnet(self) -> None:
+        self.assertFalse(self._match("1-12", part_name="Magnet", material_spec="NdFeB", finish_process="Silver paint"))
+        self.assertTrue(self._match("1-12", part_name="Magnet", material_spec="NdFeB", finish_process="Ni-Cu-Ag plating"))
+        self.assertTrue(self._match("1-12", part_name="Magnet", material_spec="NdFeB", finish_process="鍍銀"))
+
+
+class TestConnectorAndCableFalseMatches(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        repo = ChecklistRepo()
+        repo.load()
+        cls.items = {i["sn"]: i for i in repo.items}
+
+    def _run(self, sn: str, **kw):
+        part = dict(part_name="", part_type="", material_spec="", finish_process="", color="", sheet="S", row=1)
+        part.update(kw)
+        cats = _detect_part_categories(part)
+        return _match_part_to_item(part, cats, self.items[sn])
+
+    def test_fe_substring_in_material_does_not_trigger_5_9(self) -> None:
+        for mat in ("TPE safe", "PC flame-free", "PBT buffer"):
+            with self.subTest(material=mat):
+                ok, _score, _dims, _r = self._run("5-9", part_name="USB Connector", part_type="Connector", material_spec=mat)
+                self.assertFalse(ok)
+        ok, _s, _d, _r = self._run("5-9", part_name="USB Connector", part_type="Connector", material_spec="Fe/Steel")
+        self.assertTrue(ok)
+        ok, _s, _d, _r = self._run("5-9", part_name="USB Connector", part_type="Connector", material_spec="鐵殼")
+        self.assertTrue(ok)
+
+    def test_silver_color_or_name_does_not_score_3_silver_plating_on_5_7(self) -> None:
+        ok, score, _dims, _r = self._run(
+            "5-7", part_name="Silver USB Connector", part_type="Connector", material_spec="Brass", color="Silver",
+        )
+        self.assertTrue(ok)
+        self.assertEqual(score, 1, "silver color/name must not trigger silver-plating ECM score 3")
+        ok2, score2, _dims2, _r2 = self._run(
+            "5-7", part_name="USB Connector", part_type="Connector", material_spec="Brass", finish_process="Ag 1um plating",
+        )
+        self.assertTrue(ok2)
+        self.assertEqual(score2, 3)
+
+    def test_dongle_sponge_and_usb_fpc_do_not_match_connector_rules(self) -> None:
+        ok_57, *_ = self._run("5-7", part_name="Dongle Sponge", part_type="Other", material_spec="T2.0mm EVA+3M55261")
+        ok_59, *_ = self._run("5-9", part_name="Dongle Sponge", part_type="Other", material_spec="T2.0mm EVA+3M55261")
+        ok_fpc, *_ = self._run("5-7", part_name="FPC,HAWKEYE,AMED,USB", part_type="Other", material_spec="")
+        self.assertFalse(ok_57)
+        self.assertFalse(ok_59)
+        self.assertFalse(ok_fpc)
+        ok_dongle, *_ = self._run("5-9", part_name="USB Dongle", part_type="Connector", material_spec="AL6063")
+        self.assertTrue(ok_dongle)
+
 
 if __name__ == "__main__":
     unittest.main()
