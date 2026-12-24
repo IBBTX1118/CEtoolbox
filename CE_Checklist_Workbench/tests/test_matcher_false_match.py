@@ -8,8 +8,10 @@ from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo
 from CE_Checklist_Workbench.core.risk_matcher import (
     _detect_part_categories,
     _evaluate_test_coverage,
+    _join_test_plan,
     _match_part_to_item,
     _test_concepts,
+    analyze_project,
 )
 
 
@@ -123,6 +125,82 @@ class TestConnectorAndCableFalseMatches(unittest.TestCase):
         self.assertFalse(ok_fpc)
         ok_dongle, *_ = self._run("5-9", part_name="USB Dongle", part_type="Connector", material_spec="AL6063")
         self.assertTrue(ok_dongle)
+
+
+class TestCalibrationRules(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        repo = ChecklistRepo()
+        repo.load()
+        cls.items = repo.items
+        cls.by_sn = {i["sn"]: i for i in repo.items}
+
+    def test_cosmetic_part_alone_does_not_escalate_medium_to_high(self) -> None:
+        bom = {
+            "file_name": "synth_cos.xlsx",
+            "parts": [
+                {
+                    "sheet": "BOM", "row": 2, "part_number": "P1", "normalized_pns": ["P1"],
+                    "drawing_no": "D1", "part_name": "Top Cover", "part_type": "Plastic",
+                    "material_spec": "ABS", "finish_process": "", "color": "Black",
+                    "cosmetic_part": "Y", "new_part": "N",
+                }
+            ],
+        }
+        res = analyze_project(self.items, bom_data=bom)
+        r_2_1 = next(r for r in res["risks"] if r["sn"] == "2-1")
+        self.assertEqual(r_2_1["default_severity"], "Medium")
+        self.assertEqual(r_2_1["risk_level"], "Medium")
+        # new_part=Y must still escalate
+        bom["parts"][0]["new_part"] = "Y"
+        res_new = analyze_project(self.items, bom_data=bom)
+        r_2_1_new = next(r for r in res_new["risks"] if r["sn"] == "2-1")
+        self.assertEqual(r_2_1_new["risk_level"], "High")
+
+    def test_unlisted_part_not_masked_by_project_list_when_per_part_matrix_exists(self) -> None:
+        bom = [dict(part_name="Zeta Bracket", normalized_pns=["ZZZ"], drawing_no="")]
+        tp = dict(
+            parts=[dict(normalized_pns=["AAA"], part_name="Other", drawing_no="", planned_tests=["鹽霧測試"])],
+            project_planned_tests=["鹽霧測試", "氫脆測試"],
+            has_per_part_marks=True,
+        )
+        mode, _note, matched, unlisted, _proj, mapping = _join_test_plan(bom, tp)
+        self.assertEqual(mode, "per_part")
+        self.assertEqual((matched, unlisted), (0, 1))
+        self.assertEqual(mapping[0], ("未列於 Test Plan", []))
+
+        # Project-level-only plan (no per-part marks) must still use project_fallback
+        tp_proj_only = dict(tp, has_per_part_marks=False)
+        mode2, _n2, m2, u2, _p2, map2 = _join_test_plan(bom, tp_proj_only)
+        self.assertEqual(mode2, "project_fallback")
+        self.assertEqual((m2, u2), (1, 0))
+        self.assertEqual(map2[0][0], "project_fallback")
+
+    def test_anodized_gold_color_is_not_real_gold_plating_1_28(self) -> None:
+        for color, fin in (("Gold", "Anodize"), ("Rose Gold", "Anodize"), ("Black", "Gold paint")):
+            part = dict(part_name="Deco Ring", part_type="Metal", material_spec="AL6063",
+                        finish_process=fin, color=color, sheet="S", row=1)
+            ok, *_ = _match_part_to_item(part, _detect_part_categories(part), self.by_sn["1-28"])
+            with self.subTest(color=color, finish=fin):
+                self.assertFalse(ok)
+        for fin in ("Anodize + Gold plating", "鍍真金"):
+            part = dict(part_name="Deco Ring", part_type="Metal", material_spec="AL6063",
+                        finish_process=fin, color="Gold", sheet="S", row=1)
+            ok, *_ = _match_part_to_item(part, _detect_part_categories(part), self.by_sn["1-28"])
+            with self.subTest(finish=fin):
+                self.assertTrue(ok)
+
+    def test_build_ssot_refuses_overwrite_without_force(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from CE_Checklist_Workbench.scripts.build_ssot_checklist import build_ssot
+
+        with tempfile.TemporaryDirectory() as td:
+            target = Path(td) / "existing.xlsx"
+            target.write_bytes(b"keep-me")
+            with self.assertRaises(FileExistsError):
+                build_ssot(out_xlsx=target, out_json=Path(td) / "out.json", force=False)
+            self.assertEqual(target.read_bytes(), b"keep-me")
 
 
 if __name__ == "__main__":

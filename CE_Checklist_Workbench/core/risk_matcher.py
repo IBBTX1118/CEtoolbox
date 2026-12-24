@@ -91,6 +91,10 @@ _SILVER_PLATING_RE = re.compile(
     r"(?:\bag\b|鍍銀|镀银|含銀|銀電鍍|電鍍銀|silver(?!\s*(?:paint|coat|ink|lacquer|漆|色)))",
     re.I,
 )
+_GOLD_PLATING_RE = re.compile(
+    r"(?:真金|鍍金|镀金|gold[\s-]*plat|real[\s-]*gold|hard[\s-]*gold|soft[\s-]*gold|electro[\s-]*gold)",
+    re.I,
+)
 
 _PCB_FPC_BAT_RE = re.compile(r"(?:\bpcb\b|\bpcba\b|\bfpc\b|flex\s*circuit|軟板|软板|battery|batt\b|coin\s*cell|pouch\s*cell|電池|电池)", re.I)
 _NON_PCB_GUARD_RE = re.compile(
@@ -469,7 +473,7 @@ def _match_part_to_item(
             return False, 0, 0, []
         if sn in ("1-25", "1-26", "1-27", "1-28"):
             if is_al_anodize:
-                if sn == "1-28" and not re.search(r"(?:gold|真金|鍍金|镀金)", blob):
+                if sn == "1-28" and not _GOLD_PLATING_RE.search(f"{fin} {mat}"):
                     return False, 0, 0, []
                 return True, 2, 2, ["材質/製程符合鋁合金陽極外觀件"]
             return False, 0, 0, []
@@ -975,9 +979,6 @@ def _join_test_plan(
             if proj_tests and not has_per_part:
                 join_matched += 1
                 part_mapping[idx] = ("project_fallback", proj_tests)
-            elif proj_tests:
-                join_unlisted += 1
-                part_mapping[idx] = ("project_fallback", proj_tests)
             else:
                 join_unlisted += 1
                 part_mapping[idx] = ("未列於 Test Plan", [])
@@ -1066,12 +1067,12 @@ def analyze_project(
             else:
                 cov, mis = _evaluate_test_coverage(item.get("suggested_tests", ""), planned_tests)
 
-            is_cosmetic_or_new = part.get("cosmetic_part") == "Y" or part.get("new_part") == "Y"
+            is_new_part = part.get("new_part") == "Y"
             base_sev = str(item.get("default_severity") or "Medium").strip()
             if base_sev not in ("High", "Medium", "Info"):
                 base_sev = "Medium"
-            # Respect SSOT default_severity as baseline; only escalate to High on test gaps or explicit cosmetic/new-part
-            if bool(mis) or is_cosmetic_or_new:
+            # Respect SSOT default_severity as baseline; only escalate to High on test gaps or explicit new_part
+            if bool(mis) or is_new_part:
                 part_risk = "High"
                 any_high = True
             elif coverage_mode != "no_test_plan" and (dims >= 2 or score >= 2) and base_sev == "High":

@@ -294,7 +294,7 @@ class Test2EndToEndWorkbooksAndMatching(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         from CE_Checklist_Workbench.core.bom_parser import UnsupportedWorkbookError, parse_workbook
-        from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo
+        from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo, DEFAULT_SSOT_XLSX
         from CE_Checklist_Workbench.core.risk_matcher import analyze_project
 
         cls.UnsupportedWorkbookError = UnsupportedWorkbookError
@@ -302,7 +302,7 @@ class Test2EndToEndWorkbooksAndMatching(unittest.TestCase):
         cls.analyze_project = staticmethod(analyze_project)
 
         cls._tmp_dir = tempfile.TemporaryDirectory()
-        repo = ChecklistRepo(REPAIRED_XLSX, Path(cls._tmp_dir.name) / "checklist.json", ASSETS_DIR)
+        repo = ChecklistRepo(DEFAULT_SSOT_XLSX, Path(cls._tmp_dir.name) / "checklist.json", ASSETS_DIR)
         repo.load()
         cls.items = repo.items
 
@@ -331,11 +331,12 @@ class Test2EndToEndWorkbooksAndMatching(unittest.TestCase):
         self.assertGreater(len(risks), 0)
 
         high_sns = {r["sn"] for r in risks if r["risk_level"] == "High"}
+        matched_sns = {r["sn"] for r in risks}
         self.assertGreater(len(high_sns), 0)
-        # Should hit IML (2-12..2-16) and NCVM/LDS coating risks
+        # Should hit IML (2-12..2-16; Medium in SSOT without Test Plan) and NCVM/LDS coating risks
         self.assertTrue(
-            high_sns & {"2-12", "2-13", "2-14", "2-15", "2-16"},
-            f"Expected IML SNs in BHC566 high risks, got {sorted(high_sns)}",
+            matched_sns & {"2-12", "2-13", "2-14", "2-15", "2-16"},
+            f"Expected IML SNs in BHC566 matched risks, got {sorted(matched_sns)}",
         )
         matched_blob = " ".join(
             f"{r.get('process_finish', '')} {r.get('check_point', '')} "
@@ -557,7 +558,7 @@ class Test3ReportExportAndWriteGuard(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo
+        from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo, DEFAULT_SSOT_XLSX
         from CE_Checklist_Workbench.core.report_exporter import (
             export_csv,
             export_html,
@@ -572,7 +573,7 @@ class Test3ReportExportAndWriteGuard(unittest.TestCase):
         cls.export_csv = staticmethod(export_csv)
 
         cls._tmp_dir = tempfile.TemporaryDirectory()
-        repo = ChecklistRepo(REPAIRED_XLSX, Path(cls._tmp_dir.name) / "checklist.json", ASSETS_DIR)
+        repo = ChecklistRepo(DEFAULT_SSOT_XLSX, Path(cls._tmp_dir.name) / "checklist.json", ASSETS_DIR)
         repo.load()
         # Bose Hawkeye hits both metal (1-2/1-11 or metal/plastic) & high risks; also ensure 1-2/1-11 embedded test
         cls.analysis = analyze_project(

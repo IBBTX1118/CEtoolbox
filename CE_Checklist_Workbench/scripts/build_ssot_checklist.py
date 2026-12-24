@@ -13,6 +13,7 @@ Outputs:
 
 from __future__ import annotations
 
+import argparse
 import datetime as dt
 from pathlib import Path
 import sys
@@ -1095,9 +1096,19 @@ REV_T_P0_RECORDS: list[dict[str, Any]] = [
 ]
 
 
-def build_ssot(xlsm_path: Path = ARCHIVE_ORIGINAL_XLSM, out_xlsx: Path = SSOT_XLSX, out_json: Path = CHECKLIST_JSON) -> dict[str, Any]:
+def build_ssot(
+    xlsm_path: Path = ARCHIVE_ORIGINAL_XLSM,
+    out_xlsx: Path = SSOT_XLSX,
+    out_json: Path = CHECKLIST_JSON,
+    *,
+    force: bool = False,
+) -> dict[str, Any]:
     if not xlsm_path.is_file():
         raise FileNotFoundError(f"Original .xlsm not found: {xlsm_path}")
+    if out_xlsx.exists() and not force:
+        raise FileExistsError(
+            f"Refusing to overwrite existing SSOT workbook: {out_xlsx}. Pass force=True / --force to rebuild."
+        )
 
     extract_embedded_images(xlsm_path)
     records, pending_rows, history_rows = _read_source_records(xlsm_path)
@@ -1133,8 +1144,11 @@ def build_ssot(xlsm_path: Path = ARCHIVE_ORIGINAL_XLSM, out_xlsx: Path = SSOT_XL
     }
 
 
-def main() -> int:
-    summary = build_ssot()
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Build SSOT CE Design Review Checklist workbook.")
+    parser.add_argument("--force", action="store_true", help="Allow overwriting an existing SSOT .xlsx file.")
+    args = parser.parse_args(argv)
+    summary = build_ssot(force=args.force)
     print(f"SSOT built: {summary['xlsx_path']}")
     print(f"Records: {summary['total_records']} | Pending CE: {summary['pending_ce_count']}")
     print(f"Sheets: {summary['sheets']}")
