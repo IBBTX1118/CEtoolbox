@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CE Design Review 工作台 使用說明書（Rev T）</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #edf2fb;
+      --halo-blue: #b5c9f2;
+      --halo-aqua: #b6e4eb;
+      --halo-violet: #ddd2f2;
+      --chrome: rgba(251, 253, 255, 0.78);
+      --surface: rgba(255, 255, 255, 0.84);
+      --surface-solid: #f8fbff;
+      --subtle: rgba(241, 245, 252, 0.84);
+      --ink: #142440;
+      --muted: #435570;
+      --quiet: #526681;
+      --line: rgba(38, 61, 102, 0.12);
+      --line-strong: rgba(70, 100, 148, 0.28);
+      --glass-edge: rgba(255, 255, 255, 0.90);
+      --glass-shine: rgba(255, 255, 255, 0.72);
+      --accent: #2757bd;
+      --accent-ink: #1e4aab;
+      --accent-tint: rgba(217, 231, 255, 0.76);
+      --accent-line: rgba(136, 170, 241, 0.45);
+      --on-accent: #ffffff;
+      --primary: linear-gradient(152deg, #3465cc, #204ba9 76%);
+      --success: #13744d;
+      --success-tint: #e9f7ef;
+      --warning: #85520f;
+      --warning-tint: #fff5e4;
+      --danger: #aa3039;
+      --danger-tint: #fff0f1;
+      --focus: #2757bd;
+      --glass: blur(20px) saturate(128%);
+      --shadow: inset 0 1px var(--glass-shine), 0 2px 6px rgba(23, 49, 97, 0.05), 0 12px 26px rgba(41, 70, 116, 0.08);
+      --radius: 18px;
+      --mono: "Cascadia Mono", Consolas, "Microsoft JhengHei UI", monospace;
+      font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --canvas: #101623;
+      --halo-blue: #203760;
+      --halo-aqua: #164453;
+      --halo-violet: #36294b;
+      --chrome: rgba(18, 26, 44, 0.76);
+      --surface: rgba(33, 45, 65, 0.80);
+      --surface-solid: #202b3f;
+      --subtle: rgba(16, 26, 45, 0.72);
+      --ink: #f0f5ff;
+      --muted: #becbe0;
+      --quiet: #a2b4ce;
+      --line: rgba(202, 219, 255, 0.15);
+      --line-strong: rgba(185, 208, 255, 0.30);
+      --glass-edge: rgba(193, 214, 255, 0.20);
+      --glass-shine: rgba(183, 209, 255, 0.10);
+      --accent: #89b4ff;
+      --accent-ink: #bad4ff;
+      --accent-tint: rgba(60, 98, 147, 0.40);
+      --accent-line: rgba(139, 181, 255, 0.38);
+      --on-accent: #0c2443;
+      --primary: linear-gradient(152deg, #bbd8ff, #8bb7fb 76%);
+      --success: #8de2b4;
+      --success-tint: #1a3939;
+      --warning: #f7c77d;
+      --warning-tint: #473823;
+      --danger: #ffadb4;
+      --danger-tint: #4c2b38;
+      --focus: #a0bbff;
+      --shadow: inset 0 1px var(--glass-shine), 0 2px 8px rgba(5, 11, 21, 0.22), 0 12px 26px rgba(5, 11, 21, 0.28);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at 1% 4%, var(--halo-blue), transparent 55%),
+        radial-gradient(ellipse at 96% 12%, var(--halo-aqua), transparent 48%),
+        radial-gradient(ellipse at 86% 106%, var(--halo-violet), transparent 62%),
+        var(--canvas);
+      background-attachment: fixed;
+      font-size: 14.5px;
+      line-height: 1.65;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--accent-ink); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+    code, pre { font-family: var(--mono); }
+    code {
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: var(--subtle);
+      font-size: 12.5px;
+      overflow-wrap: anywhere;
+    }
+    .icon {
+      width: 17px;
+      height: 17px;
+      flex: 0 0 auto;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Sticky Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px clamp(14px, 3vw, 32px);
+      border-bottom: 1px solid var(--glass-edge);
+      background: var(--chrome);
+      backdrop-filter: var(--glass);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #2757bd, #14919b);
+      color: #ffffff;
+      flex: 0 0 auto;
+    }
+    .brand-title { font-size: 17px; font-weight: 760; letter-spacing: -.3px; white-space: nowrap; }
+    .brand-ver {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-tint);
+      border: 1px solid var(--accent-line);
+      color: var(--accent-ink);
+      font-size: 11.5px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    .topbar-controls { display: flex; align-items: center; gap: 8px; flex: 1; justify-content: flex-end; min-width: 0; }
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: min(320px, 100%);
+    }
+    .search-box .icon {
+      position: absolute;
+      left: 10px;
+      color: var(--quiet);
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 74px 0 32px;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      background: var(--subtle);
+      color: var(--ink);
+      box-shadow: inset 0 1px var(--glass-shine);
+      font-size: 13px;
+      transition: border-color .16s ease, background-color .16s ease;
+    }
+    .search-input:hover { border-color: var(--accent-line); }
+    .search-input:focus { border-color: var(--accent); background: var(--surface-solid); }
+    .search-count {
+      position: absolute;
+      right: 10px;
+      font-size: 11px;
+      color: var(--quiet);
+      pointer-events: none;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 640;
+      white-space: nowrap;
+      box-shadow: inset 0 1px var(--glass-shine);
+      transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .12s ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-ink); }
+    .btn-primary {
+      border-color: var(--accent);
+      background: var(--primary);
+      color: var(--on-accent);
+    }
+    .btn-primary:hover { filter: brightness(1.06); color: var(--on-accent); }
+
+    /* Shell Layout */
+    .shell {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 22px clamp(14px, 3vw, 32px) 48px;
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .toc {
+      position: sticky;
+      top: 78px;
+      max-height: calc(100dvh - 96px);
+      overflow: auto;
+      padding: 16px 12px;
+      border: 1px solid var(--glass-edge);
+      border-radius: var(--radius);
+      background: var(--chrome);
+      backdrop-filter: var(--glass);
+      box-shadow: var(--shadow);
+    }
+    .toc-group + .toc-group { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .toc-title {
+      margin: 0 0 6px 10px;
+      font-size: 11px;
+      font-weight: 720;
+      color: var(--quiet);
+      letter-spacing: .7px;
+    }
+    .toc-link {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      margin: 2px 0;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+    }
+    .toc-link:hover { background: var(--subtle); color: var(--ink); text-decoration: none; }
+    .toc-link.active {
+      background: var(--accent-tint);
+      border-color: var(--accent-line);
+      color: var(--accent-ink);
+      font-weight: 700;
+    }
+
+    .main { min-width: 0; display: grid; gap: 20px; }
+
+    .hero {
+      padding: 26px 28px;
+      border: 1px solid var(--glass-edge);
+      border-radius: 22px;
+      background: linear-gradient(118deg, var(--surface), var(--accent-tint));
+      backdrop-filter: var(--glass);
+      box-shadow: var(--shadow);
+    }
+    .hero h1 { margin: 0 0 8px; font-size: clamp(24px, 2.8vw, 32px); line-height: 1.2; letter-spacing: -.6px; }
+    .hero p { margin: 0 0 16px; color: var(--muted); max-width: 780px; }
+    .hero-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--subtle);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 620;
+    }
+
+    .doc-section { scroll-margin-top: 84px; display: grid; gap: 14px; }
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--line);
+    }
+    .section-head h2 { margin: 0; font-size: 20px; font-weight: 750; letter-spacing: -.3px; }
+    .section-head span { font-size: 12.5px; color: var(--quiet); }
+
+    .doc-card {
+      padding: 20px 22px;
+      border: 1px solid var(--glass-edge);
+      border-radius: var(--radius);
+      background: var(--surface);
+      backdrop-filter: var(--glass);
+      box-shadow: var(--shadow);
+      transition: border-color .2s ease, box-shadow .2s ease;
+    }
+    .doc-card.search-hit { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-tint), var(--shadow); }
+    .doc-card.search-dim { opacity: .38; }
+    .doc-card h3 { margin: 0 0 8px; font-size: 16.5px; font-weight: 730; display: flex; align-items: center; gap: 9px; }
+    .doc-card p { margin: 0 0 10px; color: var(--muted); }
+
+    .step-badge {
+      display: inline-grid;
+      place-items: center;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 8px;
+      background: var(--accent-tint);
+      border: 1px solid var(--accent-line);
+      color: var(--accent-ink);
+      font-size: 12px;
+      font-weight: 760;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .tag-high { background: var(--danger-tint); color: var(--danger); border: 1px solid rgba(170, 48, 57, 0.28); }
+    .tag-med { background: var(--accent-tint); color: var(--accent-ink); border: 1px solid var(--accent-line); }
+    .tag-ok { background: var(--success-tint); color: var(--success); border: 1px solid rgba(19, 116, 77, 0.28); }
+    .tag-warn { background: var(--warning-tint); color: var(--warning); border: 1px solid rgba(133, 82, 15, 0.28); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+
+    .mini-box {
+      padding: 13px 15px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--subtle);
+    }
+    .mini-box strong { display: block; margin-bottom: 4px; font-size: 13.5px; }
+    .mini-box span, .mini-box li { font-size: 13px; color: var(--muted); }
+    .steps-ol { margin: 8px 0 0; padding-left: 20px; color: var(--muted); display: grid; gap: 5px; }
+    .steps-ol strong { color: var(--ink); }
+
+    .callout {
+      margin-top: 12px;
+      padding: 11px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      font-size: 13px;
+    }
+    .callout-tip { background: var(--accent-tint); border-color: var(--accent-line); color: var(--ink); }
+    .callout-warn { background: var(--warning-tint); border-color: rgba(133, 82, 15, 0.28); color: var(--ink); }
+    .callout-ok { background: var(--success-tint); border-color: rgba(19, 116, 77, 0.28); color: var(--ink); }
+
+    /* Interactive SVG Workflow Diagram */
+    .flow-wrap { overflow-x: auto; padding: 6px 2px; }
+    .flow-svg { width: 100%; min-width: 720px; height: auto; display: block; }
+    .flow-node { cursor: pointer; }
+    .flow-node rect {
+      fill: var(--surface-solid);
+      stroke: var(--line-strong);
+      stroke-width: 1.5;
+      transition: fill .16s ease, stroke .16s ease;
+    }
+    .flow-node:hover rect, .flow-node:focus-visible rect {
+      fill: var(--accent-tint);
+      stroke: var(--accent);
+    }
+    .flow-node.primary rect { stroke: var(--accent); stroke-width: 2; }
+    .flow-node text.title { fill: var(--ink); font-size: 13px; font-weight: 700; }
+    .flow-node text.sub { fill: var(--quiet); font-size: 11px; }
+    .flow-edge { stroke: var(--accent); stroke-width: 1.8; fill: none; opacity: .75; }
+    .flow-arrow { fill: var(--accent); opacity: .8; }
+
+    /* Tables & FAQ */
+    table.spec {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    table.spec th, table.spec td {
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+    table.spec th { color: var(--muted); font-weight: 700; background: var(--subtle); }
+    table.spec td.num, table.spec th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    details.faq-item {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--subtle);
+      padding: 11px 14px;
+    }
+    details.faq-item + details.faq-item { margin-top: 9px; }
+    details.faq-item summary {
+      font-weight: 680;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    details.faq-item summary::after { content: "+"; font-weight: 700; color: var(--accent-ink); font-size: 16px; }
+    details.faq-item[open] summary::after { content: "−"; }
+    details.faq-item p { margin: 9px 0 0; color: var(--muted); font-size: 13.5px; }
+
+    @media (max-width: 960px) {
+      .shell { grid-template-columns: 1fr; }
+      .toc { position: static; max-height: none; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: .01ms !important; }
+    }
+    @media print {
+      body { background: #ffffff !important; color: #111827 !important; font-size: 11pt; }
+      .topbar, .toc { display: none !important; }
+      .shell { display: block; max-width: 100%; padding: 0; }
+      .doc-card, .hero, .mini-box, details.faq-item {
+        background: #ffffff !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        backdrop-filter: none !important;
+        break-inside: avoid;
+      }
+      .doc-card.search-dim { opacity: 1 !important; }
+      a { color: #1e40af !important; }
+      details.faq-item > *:not(summary) { display: block !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12.5 9.5 17 19 7"/>
+        </svg>
+      </div>
+      <div class="brand-title">CE Design Review 使用說明書</div>
+      <span class="brand-ver">v1.0 · DB Rev T</span>
+    </div>
+    <div class="topbar-controls">
+      <div class="search-box">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="doc-search" class="search-input" type="search" placeholder="搜尋功能、規則、欄位或 FAQ…（按 Esc 清除）" aria-label="搜尋說明書內容">
+        <span id="search-count" class="search-count"></span>
+      </div>
+      <button id="doc-theme" class="btn" type="button" onclick="toggleDocTheme()" aria-label="切換淺色或深色主題">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <span>切換深淺色</span>
+      </button>
+      <button class="btn btn-primary" type="button" onclick="window.print()">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        <span>列印 / 存成 PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="toc" aria-label="說明書目錄">
+      <div class="toc-group">
+        <div class="toc-title">入門導覽</div>
+        <a class="toc-link active" href="#sec-quickstart">1. 5 分鐘快速上手</a>
+        <a class="toc-link" href="#sec-workflow">2. 全流程互動總覽</a>
+      </div>
+      <div class="toc-group">
+        <div class="toc-title">核心操作指南</div>
+        <a class="toc-link" href="#mod-db">3.1 資料庫檢索（Page 1）</a>
+        <a class="toc-link" href="#mod-import">3.2 導入 BOM 核對（Page 2）</a>
+        <a class="toc-link" href="#mod-rules">3.3 自動比對與篩選規則</a>
+        <a class="toc-link" href="#mod-highlight">3.4 人工 Highlight 與 RD 指派</a>
+        <a class="toc-link" href="#mod-export">3.5 報告匯出與分享</a>
+      </div>
+      <div class="toc-group">
+        <div class="toc-title">維護與疑難</div>
+        <a class="toc-link" href="#sec-db-maint">4. 資料庫維護（Excel → 工具）</a>
+        <a class="toc-link" href="#sec-faq">5. 常見問題排除 FAQ</a>
+        <a class="toc-link" href="#sec-appendix">6. 附錄：Rev T 分布與路徑</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="hero">
+        <h1>CE Design Review — 物料風險資料庫與 BOM 核對工作台</h1>
+        <p>專為 CE 工程師打造的離線桌面審查工具。將 119 筆物料失效經驗（含金屬、塑膠橡膠、皮革編織品、包裝、線材接頭、PCB/FPC、Switch、EE 與輔材/膠黏劑）與新專案 ME BOM 自動比對，協助提前預警高風險料件並一鍵產出可分享給各 RD 的風險摘要報告。</p>
+        <div class="hero-pills">
+          <span class="pill">免安裝 Python · 解壓即用</span>
+          <span class="pill">Rev T 正式版 · 9 大分類 / 119 筆</span>
+          <span class="pill">OpenXML 部品縮圖高速提取</span>
+          <span class="pill">完全離線運作 · 零資料外傳</span>
+        </div>
+      </section>
+
+      <!-- 1. 快速上手 -->
+      <section id="sec-quickstart" class="doc-section">
+        <div class="section-head">
+          <h2>1. 5 分鐘快速上手</h2>
+          <span>第一次開啟 CE Design Review 工作台前先看這裡</span>
+        </div>
+
+        <article class="doc-card">
+          <h3><span class="step-badge">1</span>解壓縮與啟動前準備</h3>
+          <div class="grid-2">
+            <div class="mini-box">
+              <strong>系統必要條件與解壓縮原則</strong>
+              <ul class="steps-ol">
+                <li><strong>Windows 10 / 11</strong>（無需安裝 Python 或 Excel 也可檢索與分析）。</li>
+                <li>建議安裝 <strong>Microsoft Edge WebView2 Runtime</strong>（Windows 11 內建）；若環境缺少時，程式會自動改用系統預設瀏覽器開啟。</li>
+                <li>請將壓縮包<strong>整包解壓縮</strong>到本機資料夾，<strong>切勿單獨移出 <code>.exe</code></strong>（以免找不到 <code>_internal\</code> 與 <code>Checklist\</code>）。</li>
+              </ul>
+            </div>
+            <div class="mini-box">
+              <strong>啟動與上方工具列</strong>
+              <ul class="steps-ol">
+                <li>雙擊 <code>CE_Checklist_Workbench.exe</code> 啟動。</li>
+                <li>中央膠囊按鈕切換兩大主畫面：<strong>「資料庫檢索」</strong>與<strong>「BOM 核對與摘要」</strong>。</li>
+                <li>右上角顯示資料庫連線狀態（正常綠燈顯示 <code>Rev T / 119 筆</code>）；右側兩顆圖示依序為<strong>「重新載入資料庫 (↻)」</strong>與<strong>「深色／淺色切換」</strong>。</li>
+              </ul>
+            </div>
+          </div>
+
+          <h3 style="margin-top:16px;"><span class="step-badge">2</span>壓縮包資料夾結構</h3>
+          <table class="spec">
+            <thead>
+              <tr><th>檔案 / 資料夾</th><th>用途與注意事項</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>CE_Checklist_Workbench.exe</code></td><td>主程式執行檔，雙擊啟動。</td></tr>
+              <tr><td><code>Checklist\CE Design Review Checklist -Material Application_T.xlsx</code></td><td><strong>可編輯的單一真相來源（SSOT）資料庫</strong>。更新並存檔關閉後，點工作台右上角 <code>↻</code> 即可即時同步。</td></tr>
+              <tr><td><code>CE_Checklist_Workbench_使用說明書.html</code></td><td>本互動式說明書（可用瀏覽器開啟搜尋或列印成 PDF）。</td></tr>
+              <tr><td><code>exports\</code></td><td>匯出報告時的預設輸出目錄（首次匯出自動建立）。</td></tr>
+              <tr><td><code>_internal\</code></td><td>程式執行環境、靜態介面與內建離線備援 <code>data\checklist.json</code>，<strong>請勿手動修改</strong>。</td></tr>
+            </tbody>
+          </table>
+          <div class="callout callout-ok">
+            <strong>隱私與唯讀保障：</strong>本工具完全於本機離線運作，不會將任何 BOM 或專案資料傳送至外部伺服器；讀取匯入的 ME BOM 與 Rel. Test Plan 一律採用<strong>唯讀模式</strong>，絕不修改原始檔案。
+          </div>
+        </article>
+      </section>
+
+      <!-- 2. 全流程互動總覽 -->
+      <section id="sec-workflow" class="doc-section">
+        <div class="section-head">
+          <h2>2. 全流程互動總覽圖</h2>
+          <span>點擊任一節點可直接跳轉至對應章節</span>
+        </div>
+
+        <article class="doc-card">
+          <div class="flow-wrap">
+            <svg class="flow-svg" viewBox="0 0 880 250" role="img" aria-label="CE Design Review 標準審查流程圖">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" class="flow-arrow"/>
+                </marker>
+              </defs>
+
+              <!-- Edges -->
+              <path d="M 190 70 L 235 70" class="flow-edge" marker-end="url(#arrow)"/>
+              <path d="M 415 70 L 460 70" class="flow-edge" marker-end="url(#arrow)"/>
+              <path d="M 640 70 L 685 70" class="flow-edge" marker-end="url(#arrow)"/>
+              <path d="M 325 182 L 325 106" class="flow-edge" marker-end="url(#arrow)"/>
+              <path d="M 105 150 L 105 106" class="flow-edge" marker-end="url(#arrow)"/>
+
+              <!-- Node 1 -->
+              <g class="flow-node primary" tabindex="0" onclick="jumpTo('#mod-import')" onkeydown="if(event.key==='Enter')jumpTo('#mod-import')">
+                <rect x="20" y="34" width="170" height="72" rx="12"/>
+                <text x="36" y="64" class="title">1. 導入 BOM / TP</text>
+                <text x="36" y="84" class="sub">拖放 .xlsx 或大檔本機路徑</text>
+              </g>
+
+              <!-- Node 2 -->
+              <g class="flow-node primary" tabindex="0" onclick="jumpTo('#mod-rules')" onkeydown="if(event.key==='Enter')jumpTo('#mod-rules')">
+                <rect x="235" y="34" width="180" height="72" rx="12"/>
+                <text x="251" y="64" class="title">2. 自動風險比對</text>
+                <text x="251" y="84" class="sub">材質/製程/覆蓋缺口偵測</text>
+              </g>
+
+              <!-- Node 3 -->
+              <g class="flow-node primary" tabindex="0" onclick="jumpTo('#mod-highlight')" onkeydown="if(event.key==='Enter')jumpTo('#mod-highlight')">
+                <rect x="460" y="34" width="180" height="72" rx="12"/>
+                <text x="476" y="64" class="title">3. 人工 Highlight</text>
+                <text x="476" y="84" class="sub">排除誤報 · 指派 RD 標籤</text>
+              </g>
+
+              <!-- Node 4 -->
+              <g class="flow-node primary" tabindex="0" onclick="jumpTo('#mod-export')" onkeydown="if(event.key==='Enter')jumpTo('#mod-export')">
+                <rect x="685" y="34" width="175" height="72" rx="12"/>
+                <text x="701" y="64" class="title">4. 匯出分享 RD</text>
+                <text x="701" y="84" class="sub">HTML / Excel / CSV / 文字</text>
+              </g>
+
+              <!-- Supporting bottom nodes -->
+              <g class="flow-node" tabindex="0" onclick="jumpTo('#mod-db')" onkeydown="if(event.key==='Enter')jumpTo('#mod-db')">
+                <rect x="20" y="150" width="170" height="68" rx="12"/>
+                <text x="36" y="179" class="title">資料庫檢索 (Page 1)</text>
+                <text x="36" y="199" class="sub">回溯歷史失效與標準</text>
+              </g>
+
+              <g class="flow-node" tabindex="0" onclick="jumpTo('#sec-db-maint')" onkeydown="if(event.key==='Enter')jumpTo('#sec-db-maint')">
+                <rect x="235" y="150" width="180" height="68" rx="12"/>
+                <text x="251" y="179" class="title">SSOT Excel 維護</text>
+                <text x="251" y="199" class="sub">編輯後按 ↻ 即時重載</text>
+              </g>
+
+              <g class="flow-node" tabindex="0" onclick="jumpTo('#sec-appendix')" onkeydown="if(event.key==='Enter')jumpTo('#sec-appendix')">
+                <rect x="460" y="150" width="400" height="68" rx="12"/>
+                <text x="478" y="179" class="title">離線備援與安全邊界</text>
+                <text x="478" y="199" class="sub">Excel 鎖定自動降級 checklist.json · 唯讀保護原檔</text>
+              </g>
+            </svg>
+          </div>
+        </article>
+      </section>
+
+      <!-- 3. 核心操作指南 -->
+      <section id="mod-db" class="doc-section">
+        <div class="section-head">
+          <h2>3. 核心操作指南</h2>
+          <span>Page 1 檢索 ＋ Page 2 BOM 核對與報告匯出</span>
+        </div>
+
+        <article class="doc-card">
+          <h3><span class="step-badge">3.1</span>資料庫檢索（Page 1）</h3>
+          <p>用來快速回溯過往專案的物料失效案例（Lesson Learn）、建議驗證測試、工業標準與附圖，無需開啟 Excel 逐頁查找。</p>
+          <div class="grid-2">
+            <div class="mini-box">
+              <strong>搜尋與篩選方式</strong>
+              <ul class="steps-ol">
+                <li><strong>多詞關鍵字搜尋</strong>：支援空白分隔 AND 邏輯（例如輸入 <code>Pogo Pin 電鍍</code>），可同時搜尋 SN、風險失效、失效機制、標準編號與參考型號。</li>
+                <li><strong>材質分類快篩膠囊</strong>：點選 <code>金屬</code>、<code>塑膠橡膠</code>、<code>輔材/膠黏劑</code> 等 9 大分類一鍵篩選。</li>
+                <li><strong>進階篩選</strong>：展開後可細篩「零件/應用場景」、「材質細項」、「製程/表面處理」、「建議責任 RD」、「預設風險等級」、「工業標準」與「參考型號」。</li>
+                <li><strong>僅待CE確認</strong>：切換篩出未來若在 Excel 標記為待確認的新增條目（現行 Rev T 全數已確認為 0 筆）。</li>
+              </ul>
+            </div>
+            <div class="mini-box">
+              <strong>右側詳情欄與圖示檢視</strong>
+              <ul class="steps-ol">
+                <li>點選左側任一條目，右側立即顯示完整：<strong>風險失效現象</strong>、<strong>失效機制 / Lesson Learn</strong>、<strong>建議驗證測試</strong>、<strong>工業標準</strong>、<strong>設計/檢驗準則</strong>與<strong>參考型號</strong>。</li>
+                <li>條目含參考圖示（如 <code>1-2</code> Pogo Pin 偏擺角度圖、<code>1-11</code> 鎳釋放對照表）時，點擊縮圖可放大檢視。</li>
+                <li>點選<strong>「重設」</strong>可一次清空所有搜尋與篩選條件。</li>
+              </ul>
+            </div>
+          </div>
+        </article>
+
+        <article id="mod-import" class="doc-card">
+          <h3><span class="step-badge">3.2</span>導入 BOM 核對（Page 2）</h3>
+          <p>支援單獨匯入 <strong>ME BOM</strong> 進行物料風險掃描，或同時匯入 <strong>Rel. Test Plan</strong> 執行測試覆蓋缺口分析。</p>
+          <ol class="steps-ol">
+            <li>切換至上方<strong>「BOM 核對與摘要」</strong>分頁。</li>
+            <li>拖放或點擊<strong>「瀏覽」</strong>選擇 <code>ME BOM (.xlsx)</code>；若有專案測試計畫，可於右側一併放入 <code>Rel. Test Plan (.xlsx)</code>。</li>
+            <li><strong>大檔免上傳模式</strong>：若 BOM 檔案較大（例如 &gt; 20 MB 含大量嵌入圖片），建議勾選右上角<strong>「使用本機路徑（大檔免上傳）」</strong>直接貼上檔案完整路徑，速度更快且省記憶體。</li>
+            <li>確認「專案名稱」（預設自動從檔名帶入），點擊<strong>「開始核對」</strong>。</li>
+            <li>分析完成後，匯入區塊會自動收合為精簡標題列；若要換檔，點右側<strong>「更換檔案 / 重新核對」</strong>即可。</li>
+          </ol>
+          <div class="callout callout-tip">
+            <strong>自動前置處理：</strong>系統會自動識別可見工作表（保留含尾端空白的工作表名如 <code>'ME BOM '</code>）、處理垂直合併儲存格與多色版料件，並<strong>自動排除 <code>Allocate % = 0</code> 且含取消註記（ChangeList）的作廢列</strong>。
+          </div>
+        </article>
+
+        <article id="mod-rules" class="doc-card">
+          <h3><span class="step-badge">3.3</span>自動比對與篩選規則</h3>
+          <p>系統採用<strong>確定性分類與屬性比對引擎</strong>（絕不依圖號前綴盲猜），確保每次比對結果可預測、可追溯。</p>
+          <table class="spec">
+            <thead>
+              <tr><th>判斷層級</th><th>規則說明</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. 類別判定</strong></td>
+                <td>優先讀取 BOM 的 <code>Type</code> 欄位，輔以 <code>Material Spec</code>、<code>Finish / Process</code>、<code>Color</code> 與 <code>Part Name</code>；明確內建防誤判保護（例如：矽膠 O-ring 不會誤配金屬螺絲、<code>Controller</code> 不會誤配滾輪、<code>PCB Mask</code> 保護膜不會誤配 PCB、未電鍍不鏽鋼不觸發電鍍條目、鍍鋅螺絲不誤配低碳鋼鍍鎳 <code>1-32</code>）。</td>
+              </tr>
+              <tr>
+                <td><strong>2. 關鍵屬性命中</strong></td>
+                <td>針對特定條目再檢查材質／製程／顏色條件（例如：<code>SUS301</code> 對應 <code>1-30</code> 疲勞、<code>PCR ABS/PC</code> 對應 <code>2-33</code> 回收料劣化、淺色噴塗對應 <code>2-11</code> 耐候性、矽膠＋雙面膠對應 <code>9-1</code> 矽氧烷逸氣風險）。</td>
+              </tr>
+              <tr>
+                <td><strong>3. 風險等級決定</strong></td>
+                <td>
+                  • <strong>未匯入 Test Plan</strong>：直接沿用資料庫 SSOT 的 <code>預設風險等級</code>（High / Medium / Info）。<br>
+                  • <strong>有匯入 Test Plan</strong>：優先採單顆料件矩陣勾選狀態進行兩層式覆蓋比對；若矩陣無單顆勾選，自動退回專案級測試清單比對。命中<strong>測試缺口</strong>或任一高嚴重度規則時標示為 <span class="tag tag-high">High</span>。
+                </td>
+              </tr>
+              <tr>
+                <td><strong>4. 料件去重與縮圖</strong></td>
+                <td>相同料號與規格之多色/重複列會合理聚合去重，並以 OpenXML 直接提取對應列部品縮圖（含列高溢出錨點修正）。</td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article id="mod-highlight" class="doc-card">
+          <h3><span class="step-badge">3.4</span>人工 Highlight、排除誤報與 RD 指派</h3>
+          <p>自動比對只是初篩；CE 可於核對畫面逐項複核，決定哪些項目要 Highlight 進最終報告：</p>
+          <div class="grid-2">
+            <div class="mini-box">
+              <strong>雙視圖與工具列快篩</strong>
+              <ul class="steps-ol">
+                <li>切換<strong>「條目視圖」</strong>（以 Checklist 條目為主看受影響料件）或<strong>「料件視圖」</strong>（以單顆 BOM 料件為主看命中風險）。</li>
+                <li>支援依風險等級（<code>全部 / High / Medium / Info</code>）、<strong>「缺口」</strong>、<strong>「僅 Highlight」</strong>及關鍵字即時篩選。</li>
+                <li>上方提供一鍵批次按鈕：<strong>「勾高風險」</strong>、<strong>「全選」</strong>、<strong>「清空」</strong>。</li>
+              </ul>
+            </div>
+            <div class="mini-box">
+              <strong>人工覆核與右側摘要同步</strong>
+              <ul class="steps-ol">
+                <li><strong>勾選 Highlight</strong>：決定是否納入報告（左側分頁標籤同步顯示已勾選數）。</li>
+                <li><strong>排除誤報料件</strong>：在條目明細中排除不適用的單顆料件，系統會即時重算該條目的測試覆蓋狀態與件數。</li>
+                <li><strong>調整風險等級 / 責任 RD / 行動註記</strong>：可覆寫 <code>High / Medium / Info</code>、增減責任 RD 標籤（<code>ME / EE / CMF / SQE / ID / PKG / CE</code> 或自訂角色）並輸入給 RD 的確認事項。</li>
+              </ul>
+            </div>
+          </div>
+        </article>
+
+        <article id="mod-export" class="doc-card">
+          <h3><span class="step-badge">3.5</span>報告匯出與分享</h3>
+          <p>確認右側<strong>「Highlight 摘要報告」</strong>面板的角色分布與條目清單後，可依分享對象選擇輸出格式：</p>
+          <table class="spec">
+            <thead>
+              <tr><th>匯出方式</th><th>適用情境與特色</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>匯出離線 HTML 報告</strong></td><td><strong>最推薦分享給 RD</strong>。單一獨立 <code>.html</code> 檔（零外網依賴），內建風險等級/角色篩選、條目與料件雙視圖、<strong>去重最佳化之部品縮圖</strong>與 CE 行動註記。</td></tr>
+              <tr><td><strong>匯出 Excel (.xlsx)</strong></td><td>產出 3 分頁正式表：<code>專案摘要</code>（含 High/Medium/Info 統計）、<code>高風險檢核清單</code>（超過 20 件會自動標註詳見明細頁）、<code>受影響料件明細</code>。</td></tr>
+              <tr><td><strong>複製摘要文字</strong></td><td>依 <strong>責任 RD 團隊自動分組</strong>產出純文字摘要（含 High/Medium/Info 計數與 CE 註記），可直接貼進 Email 或 Teams 群組發送。</td></tr>
+              <tr><td><strong>下載 CSV 明細 (.csv)</strong></td><td>於「進階匯出 / 指定路徑儲存」內提供 UTF-8-SIG 編碼，方便直接用 Excel 開啟二次統計。</td></tr>
+              <tr><td><strong>指定本機路徑儲存</strong></td><td>可自訂輸出路徑與格式（HTML / Excel / CSV）；內建寫入保護，禁止覆寫唯讀保護目錄或原始備份 `.xlsm`。</td></tr>
+            </tbody>
+          </table>
+        </article>
+      </section>
+
+      <!-- 4. 資料庫維護 -->
+      <section id="sec-db-maint" class="doc-section">
+        <div class="section-head">
+          <h2>4. 資料庫維護（Excel → 工作台）</h2>
+          <span>單一真相來源（SSOT）免改程式即可擴充條目</span>
+        </div>
+
+        <article class="doc-card">
+          <h3><span class="step-badge">4</span>新增或編輯 Checklist 條目步驟</h3>
+          <ol class="steps-ol">
+            <li>用 Excel 開啟執行檔旁的 <code>Checklist\CE Design Review Checklist -Material Application_T.xlsx</code>。</li>
+            <li>切至 <strong><code>Checklist_DB</code></strong> 分頁，捲動至表格最末列。</li>
+            <li>在緊接下一列填入資料，Excel 正式表格（<code>tbl_ChecklistDB</code>）會自動延伸格式與篩選範圍。</li>
+            <li><code>分類</code>（9 類）、<code>預設風險等級</code>（High / Medium / Info）、<code>資料確認狀態</code> 均已內建下拉選單驗證；<code>建議責任RD</code> 可填逗號分隔角色代碼（如 <code>ME, SQE</code>）。</li>
+            <li><strong>存檔並關閉 Excel</strong>，回到工作台右上角點擊<strong>「重新載入資料庫 (↻)」</strong>即可立即看到更新後的筆數與內容。</li>
+          </ol>
+          <div class="callout callout-warn">
+            <strong>提醒：</strong>若編輯時 Excel 尚未關閉導致檔案被鎖定，工作台會自動降級載入內建離線快取 <code>checklist.json</code>，並於頂部顯示黃色提醒列。關閉 Excel 後再點一次 <code>↻</code> 即可恢復讀取最新 Excel。
+          </div>
+        </article>
+      </section>
+
+      <!-- 5. FAQ -->
+      <section id="sec-faq" class="doc-section">
+        <div class="section-head">
+          <h2>5. 常見問題排除 FAQ</h2>
+          <span>遇到問題可先用上方搜尋框輸入關鍵字查找</span>
+        </div>
+
+        <article class="doc-card">
+          <details class="faq-item">
+            <summary>雙擊 .exe 沒有出現視窗，或出現缺少 WebView2 訊息？</summary>
+            <p>程式內建自動退回機制：若無法啟動 WebView2 桌面視窗，會自動改用系統預設瀏覽器開啟。請確認防毒軟體未誤攔截 <code>CE_Checklist_Workbench.exe</code>，且已將壓縮包完整解壓縮（不要直接在壓縮檔內雙擊執行）。</p>
+          </details>
+          <details class="faq-item">
+            <summary>右上角出現黃色提醒「Excel 無法開啟，已降級載入離線快取」？</summary>
+            <p>代表 <code>Checklist\</code> 底下的 <code>.xlsx</code> 正被 Excel 開啟鎖定，或被移動／更名。若只是檢索查詢，內建的 <code>checklist.json</code>（Rev T，119 筆）仍可正常運作；若需要讀取您剛修改的內容，請關閉 Excel 或放回正確檔名後按右上角 <code>↻</code> 重載。</p>
+          </details>
+          <details class="faq-item">
+            <summary>匯入大型 BOM（20 MB 以上）時覺得等待較久或瀏覽器卡頓？</summary>
+            <p>請在 Page 2 勾選右上角<strong>「使用本機路徑（大檔免上傳）」</strong>，改填本機完整路徑後按「開始核對」。這樣可略過檔案上傳步驟，直接以串流 XML 方式高速解析（25 MB BOM 實測數秒內完成）。</p>
+          </details>
+          <details class="faq-item">
+            <summary>為什麼某幾筆 BOM 料件沒有出現在核對結果裡？</summary>
+            <p>請檢查兩個常見原因：(1) 該列在 ChangeList 被註記取消且 <code>Allocate % = 0</code>，系統已自動排除；(2) 該料件屬於尚未建檔之物料類別（例如目前尚未納入 <code>聲學/防水透音</code> 分類之 ePTFE、MEMS Mic 等），或 <code>Type</code>／<code>Material Spec</code> 欄位未填寫關鍵詞。可切至「資料庫檢索」確認對應條目是否存在。</p>
+          </details>
+          <details class="faq-item">
+            <summary>匯出的離線 HTML 報告可以轉寄給沒有安裝本工具的 RD 嗎？</summary>
+            <p>可以！離線 HTML 報告為完全獨立的單一檔案（無外部 CDN 或字型依賴），對方用 Chrome、Edge 或 Firefox 直接雙擊即可瀏覽、篩選、檢視部品縮圖與切換視圖。</p>
+          </details>
+          <details class="faq-item">
+            <summary>為什麼某些 Rev T 新增條目沒有寫固定鹽霧時數或疲勞次數？</summary>
+            <p>Rev T 新增的 12 筆 P0 條目來自國際標準與文獻研究（如 EN 1811:2023、ASTM A967、ISO 1419 Method C、EU 2023/1542 等）。因目前暫無廠內既有測試門檻，凡屬內部量化條件處皆明確標註「依廠內／客戶規範制定」，絕不杜撰未驗證數值；日後確認門檻後直接於 Excel 更新即可。</p>
+          </details>
+        </article>
+      </section>
+
+      <!-- 6. 附錄 -->
+      <section id="sec-appendix" class="doc-section">
+        <div class="section-head">
+          <h2>6. 附錄：Rev T 資料庫分布與本機路徑</h2>
+          <span>版本 Rev T（2026-12-23）· 共 9 大分類 / 119 筆（全數已確認）</span>
+        </div>
+
+        <article class="doc-card">
+          <h3>Rev T 分類筆數統計</h3>
+          <table class="spec">
+            <thead>
+              <tr><th>分類編號</th><th>分類名稱</th><th class="num">筆數</th><th>代表性重點內容</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>(1)</code></td><td><strong>金屬</strong></td><td class="num">32</td><td>Pogo/Solid Pin、磁鐵、彈簧、螺絲、鋁陽極，含 Rev T 新增不鏽鋼鎳釋放（<code>1-29</code>）、SUS301 疲勞（<code>1-30</code>）、鈍化/SCC（<code>1-31</code>）、低碳鋼鍍鎳耐蝕（<code>1-32</code>）</td></tr>
+              <tr><td><code>(2)</code></td><td><strong>塑膠橡膠</strong></td><td class="num">34</td><td>噴漆、IML、結構件、頭戴塑膠、O-ring，含 Rev T 新增 PCR PC/ABS 劣化（<code>2-33</code>）、親膚矽膠 ISO 10993-10/-23（<code>2-34</code>）</td></tr>
+              <tr><td><code>(3)</code></td><td><strong>皮革編織品</strong></td><td class="num">8</td><td>光老化、發霉、移色、酚黃變、起毛球，含 Rev T 新增 PU 蛋白皮 ISO 1419 Method C（<code>3-8</code>）</td></tr>
+              <tr><td><code>(4)</code></td><td><strong>包裝</strong></td><td class="num">3</td><td>受潮抗壓、紙塑掉粉、彩盒蹭色</td></tr>
+              <tr><td><code>(5)</code></td><td><strong>線材接頭</strong></td><td class="num">11</td><td>搖擺疲勞、USB 眼圖、TPU、含銀、插拔力，含 Rev T 新增 EU 2022/2380 USB-C（<code>5-10</code>）、汗液電解枝晶 ECM（<code>5-11</code>）</td></tr>
+              <tr><td><code>(6)</code></td><td><strong>PCB.FPC</strong></td><td class="num">15</td><td>電池可靠度、盲孔/焊盤/彎折，含 Rev T 新增 EU 2023/1542 電池可拆換（<code>6-14</code>）、IEC 62133-2/62368-1 膨脹熱失控（<code>6-15</code>）</td></tr>
+              <tr><td><code>(7)</code></td><td><strong>Switch</strong></td><td class="num">3</td><td>回收料、潤滑脂碳化/凍結、彈簧固定結構</td></tr>
+              <tr><td><code>(8)</code></td><td><strong>EE</strong></td><td class="num">12</td><td>LED/IR/RF/降噪/MCU/BT/PTC/Varistor/MLCC/Diode 與 ESD HBM 等級</td></tr>
+              <tr><td><code>(9)</code></td><td><strong>輔材/膠黏劑</strong></td><td class="num">1</td><td>Rev T 新增分類：矽膠系膠黏劑/背膠矽氧烷 D4/D5/D6 逸氣毒化接點與 REACH SVHC（<code>9-1</code>）</td></tr>
+              <tr><th colspan="2">合計</th><th class="num">119</th><th>全數狀態：<code>已確認</code>（待確認 0 筆）</th></tr>
+            </tbody>
+          </table>
+
+          <h3 style="margin-top:20px;">暫存與輸出路徑</h3>
+          <table class="spec">
+            <thead>
+              <tr><th>路徑</th><th>用途</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>%LOCALAPPDATA%\CE_Checklist_Workbench\tmp_uploads\</code></td><td>拖放上傳之 BOM / Test Plan 臨時副本（程式正常關閉與下次啟動時自動清理）。</td></tr>
+              <tr><td><code>&lt;執行檔目錄&gt;\exports\</code></td><td>匯出報告預設儲存資料夾（瀏覽器下載模式下依瀏覽器設定位置儲存）。</td></tr>
+              <tr><td><code>&lt;執行檔目錄&gt;\Checklist\</code></td><td>放置正式版 SSOT Excel <code>CE Design Review Checklist -Material Application_T.xlsx</code>。</td></tr>
+            </tbody>
+          </table>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function toggleDocTheme() {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    }
+
+    function jumpTo(selector) {
+      const target = document.querySelector(selector);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      target.classList.add('search-hit');
+      setTimeout(() => target.classList.remove('search-hit'), 1400);
+    }
+
+    // Live search across all cards and FAQ items
+    const searchInput = document.getElementById('doc-search');
+    const searchCount = document.getElementById('search-count');
+    const cards = Array.from(document.querySelectorAll('.doc-card'));
+
+    function runSearch() {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) {
+        cards.forEach(c => c.classList.remove('search-hit', 'search-dim'));
+        searchCount.textContent = '';
+        return;
+      }
+      let hits = 0;
+      for (const card of cards) {
+        const matched = card.textContent.toLowerCase().includes(q);
+        card.classList.toggle('search-hit', matched);
+        card.classList.toggle('search-dim', !matched);
+        if (matched) {
+          hits++;
+          card.querySelectorAll('details.faq-item').forEach(d => {
+            if (d.textContent.toLowerCase().includes(q)) d.open = true;
+          });
+        }
+      }
+      searchCount.textContent = `${hits} 筆符合`;
+    }
+    searchInput.addEventListener('input', runSearch);
+    searchInput.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        searchInput.value = '';
+        runSearch();
+      }
+    });
+
+    // Scroll-spy active TOC highlight
+    const tocLinks = Array.from(document.querySelectorAll('.toc-link'));
+    const targets = tocLinks.map(link => document.querySelector(link.getAttribute('href'))).filter(Boolean);
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const id = '#' + entry.target.id;
+        tocLinks.forEach(link => link.classList.toggle('active', link.getAttribute('href') === id));
+      }
+    }, { rootMargin: '-18% 0px -68% 0px' });
+    targets.forEach(el => observer.observe(el));
+  </script>
+</body>
+</html>
