@@ -1,8 +1,7 @@
 ============================================================
       Partvera — Component Reliability Workbench
 ============================================================
-版本 v4.0.0
-更新日期 2026-12-08
+目前版本請見 VERSION 與 CHANGELOG.md
 
 ------------------------------------------------------------
 📖 1. 簡介與主要功能
@@ -134,7 +133,7 @@ Partvera 是面向 CE、CMF 和測試人員的零件可靠度工作台，可從�
 公用模板與發行
     - 將要隨程式分享的 .xlsx 放在專案根目錄的 templates/，原有 CE 與 CMF 公版也存放於此。
     - 在專案根目錄執行 .\build_release.ps1。腳本會在 dist/releases/ 建立新的發行資料夾，將程式和公用模板一起打包成 ZIP。
-    - 腳本預設使用 clean_env 的 Python，亦可用 -Python 指定已安裝 Partvera 依賴與 PyInstaller 的 Python。
+    - 先執行 .\setup_env.ps1，打包腳本預設使用 .venv 的 Python，亦可用 -Python 指定已安裝 Partvera 依賴與 PyInstaller 的 Python。
     - 2026-12-10 發行決定：沿用 PyInstaller onedir 與 ZIP 交付。單一安裝檔及公司程式碼簽章待使用者確認提交 MIS 後再評估。
 
 ------------------------------------------------------------
@@ -191,11 +190,11 @@ Partvera 是面向 CE、CMF 和測試人員的零件可靠度工作台，可從�
 資料夾與開發入口
   tests/                         單元測試，包含匹配、超連結、圖片、列刪除、樣板擴充和中斷。
   archive/                       過往版本、試作、歷史圖示與診斷紀錄。
-  clean_env/                     隨專案存放的 Python 3.12 虛擬環境與第三方依賴。
+  .venv/                         由 setup_env.ps1 建立的獨立 Python 3.12 環境。
   build/、dist/                  PyInstaller 建置中間檔與既有發行產物。
   templates/                     會隨新發行版打包的公用 .xlsx 模板。
   workbooks/                     自發行資料夾移出的測試工作簿與轉換結果。
-  build_release.ps1、file_version_info.txt、web/partvera.ico  發行腳本、Windows 版本資訊和圖示。
+  build_release.ps1、file_version_info.template、web/partvera.ico  發行腳本、Windows 版本資訊和圖示。
   %LOCALAPPDATA%\Partvera\Logs  新建置程式的診斷與執行日誌。
 
 

@@ -1130,6 +1130,11 @@ async function syncSettingsFromBackend() {
 function initializeBridge() {
   if (bridgeStarted || !bridge()) return;
   bridgeStarted = true;
+  if (bridge().app_version) {
+    bridge().app_version().then(version => {
+      document.getElementById('app-version').textContent = 'v' + version;
+    }).catch(console.warn);
+  }
   syncSettingsFromBackend();
   autoDetect();
   loadMailData();

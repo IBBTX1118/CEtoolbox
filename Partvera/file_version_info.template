@@ -3,8 +3,8 @@
 
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(4, 0, 0, 0),
-    prodvers=(4, 0, 0, 0),
+    filevers=(@VERSION_TUPLE@),
+    prodvers=(@VERSION_TUPLE@),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -19,12 +19,12 @@ VSVersionInfo(
         [
           StringStruct(u'CompanyName', u'CE Team'),
           StringStruct(u'FileDescription', u'Partvera - Component Reliability Workbench'),
-          StringStruct(u'FileVersion', u'4.0.0.0'),
+          StringStruct(u'FileVersion', u'@VERSION_QUAD@'),
           StringStruct(u'InternalName', u'Partvera'),
           StringStruct(u'LegalCopyright', u'Copyright 2026 CE Team'),
           StringStruct(u'OriginalFilename', u'Partvera.exe'),
           StringStruct(u'ProductName', u'Partvera'),
-          StringStruct(u'ProductVersion', u'4.0.0.0')
+          StringStruct(u'ProductVersion', u'@VERSION_QUAD@')
         ]
       )]
     ),

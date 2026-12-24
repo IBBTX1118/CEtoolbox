@@ -5,7 +5,8 @@ import sys
 import re
 
 APP_NAME = "Partvera"
-APP_VERSION = "4.0.0"
+with open(os.path.join(os.path.dirname(__file__), "VERSION"), encoding="utf-8-sig") as _version_file:
+    APP_VERSION = _version_file.read().strip()
 # 與前版共用鎖，避免兩個版本同時處理工作簿。
 MUTEX_NAME = "Global\\CEToolBox_v3_19_1_Mutex_Unique_String"
 

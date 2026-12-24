@@ -28,7 +28,7 @@ class TestCeConfig(unittest.TestCase):
 
     def test_version_and_mutex(self):
         self.assertEqual(APP_NAME, "Partvera")
-        self.assertEqual(APP_VERSION, "4.0.0")
+        self.assertRegex(APP_VERSION, r"^\d+\.\d+\.\d+$")
         self.assertIn("v3_19_1", MUTEX_NAME)
 
     def test_clean_str(self):

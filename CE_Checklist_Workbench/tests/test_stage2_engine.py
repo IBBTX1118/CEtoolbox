@@ -34,7 +34,7 @@ REPAIRED_XLSX = CHECKLIST_DIR / "archive" / "CE Design Review Checklist -Materia
 CHECKLIST_JSON = WORKBENCH_DIR / "data" / "checklist.json"
 ASSETS_DIR = WORKBENCH_DIR / "assets"
 APP_PY = WORKBENCH_DIR / "app.py"
-PYTHON_EXE = REPO_ROOT / "Partvera" / "clean_env" / "Scripts" / "python.exe"
+PYTHON_EXE = Path(sys.executable)
 
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))

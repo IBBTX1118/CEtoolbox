@@ -11,3 +11,5 @@ prototype/
 .vscode/
 *.log
 ~$*.xlsx
+
+.venv/

@@ -1,3 +1,5 @@
 """CE Design Review Checklist Workbench package."""
 
-__version__ = "1.0.0"
+from pathlib import Path
+
+__version__ = Path(__file__).with_name("VERSION").read_text(encoding="utf-8-sig").strip()

@@ -22,6 +22,7 @@ import wsgiref.simple_server
 import bottle
 
 
+APP_VERSION = Path(__file__).with_name("VERSION").read_text(encoding="utf-8-sig").strip()
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 if IS_FROZEN:
     # --windowed PyInstaller builds may set stdout/stderr to None on Windows
@@ -221,6 +222,7 @@ def _health_payload(repo) -> dict:
     )
     return {
         "status": "ok",
+        "version": APP_VERSION,
         "checklist_count": len(items),
         "count": len(items),
         "pending_ce_count": pending_count,

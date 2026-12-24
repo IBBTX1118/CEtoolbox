@@ -1,0 +1,34 @@
+/* CE desktop baseline. Each product ships its own offline copy. */
+:root {
+  --gutter: clamp(14px, 2vw, 27px);
+  --header: 72px;
+  --footer: 56px;
+  --radius: 18px;
+  --radius-sm: 9px;
+  --control: 35px;
+  --glass: blur(20px) saturate(128%);
+  --focus: var(--accent);
+  --ui-font: "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
+}
+:is(button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+#app-version {
+  display: inline-block;
+  vertical-align: middle;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: normal;
+  color: var(--accent-ink);
+  background: var(--accent-tint);
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+#app-version:empty { display: none; }
+@media (max-width: 870px), (max-height: 660px) {
+  :root { --header: 62px; }
+}
+@media (max-height: 660px) {
+  :root { --footer: 49px; }
+}

@@ -29,11 +29,6 @@
   --danger-tint: #fff0f1;
   --focus: #2757bd;
   --nav-width: 226px;
-  --gutter: clamp(14px, 2vw, 27px);
-  --header: 72px;
-  --footer: 56px;
-  --radius: 18px;
-  --glass: blur(20px) saturate(128%);
   --shadow: inset 0 1px var(--glass-shine), 0 2px 5px #17316108, 0 12px 26px #29467410;
   --float-shadow: inset 0 1px var(--glass-shine), 0 13px 42px #213a6630;
   --hero: linear-gradient(112deg, #fbfdfff0 10%, #f4f9ffe0 53%, #deeff7a6);
@@ -45,7 +40,7 @@
   --primary: linear-gradient(152deg, #3465cc, #204ba9 76%);
   --primary-shadow: inset 0 1px #ffffff38, 0 5px 12px #2456b538;
   --status-ring: #25856124;
-  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
+  font-family: var(--ui-font);
 }
 
 :root[data-theme="dark"] {
@@ -107,10 +102,6 @@ button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .58; }
 input:disabled, textarea:disabled, select:disabled { opacity: .7; }
-button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
 h1, h2, p { margin: 0; }
 button, input, textarea, select, main, .console-scroll { scrollbar-color: var(--line-strong) transparent; }
 #app { display: grid; grid-template-rows: var(--header) minmax(0, 1fr) var(--footer); height: 100dvh; }
@@ -182,10 +173,10 @@ button, input, textarea, select, main, .console-scroll { scrollbar-color: var(--
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 35px;
+  min-height: var(--control);
   padding: 0 12px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink);
   font-size: 13px;
@@ -194,7 +185,7 @@ button, input, textarea, select, main, .console-scroll { scrollbar-color: var(--
   transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, filter .16s ease, transform .12s ease;
 }
 .button:not(:disabled):active { transform: translateY(1px); }
-.button-icon { width: 35px; padding: 0; color: var(--muted); }
+.button-icon { width: var(--control); padding: 0; color: var(--muted); }
 .button-quiet { color: var(--muted); }
 .button-quiet:hover:not(:disabled), .button-icon:hover:not(:disabled) { background: var(--accent-tint); color: var(--accent-ink); }
 .button-secondary { border-color: var(--line-strong); background-color: var(--surface); box-shadow: inset 0 1px var(--glass-shine); }
@@ -747,7 +738,7 @@ button, input, textarea, select, main, .console-scroll { scrollbar-color: var(--
   .dropzone { gap: 7px; padding: 8px; }
 }
 @media (max-width: 870px) {
-  :root { --nav-width: 183px; --header: 62px; }
+  :root { --nav-width: 183px; }
   .workspace { padding-block: 13px 11px; }
   .task-header { min-height: 93px; margin-bottom: 12px; padding-block: 15px; }
   .source-card, .options-card { padding-block: 14px; margin-bottom: 12px; }
@@ -757,7 +748,6 @@ button, input, textarea, select, main, .console-scroll { scrollbar-color: var(--
   .status-actions .button { padding-inline: 7px; font-size: 12px; }
 }
 @media (max-height: 660px) {
-  :root { --header: 62px; --footer: 49px; }
   .content { padding-bottom: 10px; }
   .task-header { min-height: 74px; margin-bottom: 9px; padding-block: 10px; }
   .sidebar { padding-top: 15px; }

@@ -69,6 +69,7 @@
     try {
       const res = await fetch("/api/health");
       const data = await res.json();
+      $("app-version").textContent = data.version ? "v" + data.version : "";
       const chip = $("db-status-chip");
       const warn = Boolean(data.warning || data.source === "json_fallback");
       chip.classList.toggle("warn", warn);

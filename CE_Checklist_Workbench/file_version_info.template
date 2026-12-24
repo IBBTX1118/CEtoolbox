@@ -3,8 +3,8 @@
 
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 0, 0, 0),
-    prodvers=(1, 0, 0, 0),
+    filevers=(@VERSION_TUPLE@),
+    prodvers=(@VERSION_TUPLE@),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -19,12 +19,12 @@ VSVersionInfo(
         [
           StringStruct(u'CompanyName', u'CE Team'),
           StringStruct(u'FileDescription', u'Riskora Workbench - Material Risk Checklist'),
-          StringStruct(u'FileVersion', u'1.0.0.0'),
+          StringStruct(u'FileVersion', u'@VERSION_QUAD@'),
           StringStruct(u'InternalName', u'Riskora'),
           StringStruct(u'LegalCopyright', u'Copyright 2026 CE Team'),
           StringStruct(u'OriginalFilename', u'Riskora.exe'),
           StringStruct(u'ProductName', u'Riskora Workbench'),
-          StringStruct(u'ProductVersion', u'1.0.0.0')
+          StringStruct(u'ProductVersion', u'@VERSION_QUAD@')
         ]
       )]
     ),

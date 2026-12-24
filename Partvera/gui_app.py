@@ -12,7 +12,7 @@ from webview.dom import _dnd_state
 import codecs
 import json
 
-from ce_config import APP_NAME, LOG_DIRECTORY, MUTEX_NAME
+from ce_config import APP_NAME, APP_VERSION, LOG_DIRECTORY, MUTEX_NAME
 
 # Redirect stdout and stderr to a log file with UTF-8 encoding and broadcast to UI drawer
 log_path = os.path.join(LOG_DIRECTORY, "session.log")
@@ -117,6 +117,9 @@ class Api:
             store = SettingsStore()
             self.settings_store = store
         return store
+
+    def app_version(self):
+        return APP_VERSION
 
     def settings_get(self):
         return self._get_settings_store().get()
@@ -625,6 +628,7 @@ if __name__ == '__main__':
 
     # 將 API 綁定至視窗
     window.expose(
+        api.app_version,
         api.browse_file,
         api.resolve_dropped_file,
         api.auto_detect_files,
