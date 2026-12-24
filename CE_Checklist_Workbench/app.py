@@ -139,6 +139,51 @@ def _guard_export_path(target_path: str | Path, validate_export_path_fn=None) ->
     return resolved
 
 
+def _is_pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if pid == os.getpid():
+        return True
+    if os.name == "nt":
+        try:
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            STILL_ACTIVE = 259
+            handle = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+            if not handle:
+                return False
+            try:
+                exit_code = ctypes.wintypes.DWORD()
+                if not ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                    return False
+                return int(exit_code.value) == STILL_ACTIVE
+            finally:
+                ctypes.windll.kernel32.CloseHandle(handle)
+        except Exception:
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def _sweep_stale_tmp_uploads(root: Path) -> None:
+    """Remove only temp upload folders belonging to dead PIDs (safe for multi-window launches)."""
+    if not root.is_dir():
+        return
+    for child in list(root.iterdir()):
+        if not child.is_dir():
+            continue
+        name = child.name
+        if name.startswith("pid_"):
+            parts = name.split("_", 2)
+            if len(parts) >= 2 and parts[1].isdigit():
+                pid = int(parts[1])
+                if not _is_pid_alive(pid):
+                    shutil.rmtree(child, ignore_errors=True)
+                continue
+
+
 def _safe_filename(name: str, fallback: str = "upload.xlsx") -> str:
     base = Path(str(name or "").replace("\\", "/")).name.strip()
     if not base or base in {".", ".."}:
@@ -296,6 +341,12 @@ def _prepare_export_results(
                 r["covered_tests"] = new_cov
                 r["missing_tests"] = new_mis
 
+    risks = [r for r in risks if not (
+        excluded_parts_map
+        and isinstance(excluded_parts_map, dict)
+        and str(r.get("sn", "")).strip() in excluded_parts_map
+        and not r.get("matched_parts")
+    )]
     unique_keys = {
         mp.get("part_key") or f"{mp.get('sheet','')}::{mp.get('row',0)}"
         for r in risks
@@ -319,11 +370,8 @@ class WorkbenchState:
         self._analysis_cache: OrderedDict[str, dict] = OrderedDict()
         self._bom_sources: dict[str, dict] = {}
         self._thumb_cache: OrderedDict[tuple[str, str, int], tuple[bytes, str]] = OrderedDict()
-        # Sweep stale uploaded temp directories from previous runs
-        if TMP_UPLOADS_DIR.is_dir():
-            for child in list(TMP_UPLOADS_DIR.iterdir()):
-                if child.is_dir():
-                    shutil.rmtree(child, ignore_errors=True)
+        # Sweep only dead-PID uploaded temp directories so concurrent windows never clobber each other
+        _sweep_stale_tmp_uploads(TMP_UPLOADS_DIR)
         atexit.register(self.cleanup_temp_uploads)
         (
             ChecklistRepo,
@@ -399,20 +447,25 @@ class WorkbenchState:
             while len(self._analysis_cache) > self._max_cache:
                 old_id, _ = self._analysis_cache.popitem(last=False)
                 old_src = self._bom_sources.pop(old_id, None)
+                stale_thumb_keys = [k for k in self._thumb_cache if k[0] == old_id]
+                for tk in stale_thumb_keys:
+                    self._thumb_cache.pop(tk, None)
                 if old_src and old_src.get("temp_dir"):
                     shutil.rmtree(old_src["temp_dir"], ignore_errors=True)
         return analysis_id
 
     def cleanup_temp_uploads(self) -> None:
+        my_prefix = f"pid_{os.getpid()}_"
         with self._lock:
             for src in self._bom_sources.values():
                 td = src.get("temp_dir")
                 if td and Path(td).exists():
                     shutil.rmtree(td, ignore_errors=True)
             self._bom_sources.clear()
+            self._thumb_cache.clear()
             if TMP_UPLOADS_DIR.is_dir():
                 for child in list(TMP_UPLOADS_DIR.iterdir()):
-                    if child.is_dir():
+                    if child.is_dir() and child.name.startswith(my_prefix):
                         shutil.rmtree(child, ignore_errors=True)
 
     def get_part_thumbnail(self, analysis_id: str, sheet: str, row: int) -> tuple[bytes, str] | None:
@@ -562,7 +615,7 @@ def create_app(state: WorkbenchState | None = None) -> bottle.Bottle:
 
                 if bom_upload or tp_upload:
                     TMP_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
-                    temp_dir = TMP_UPLOADS_DIR / uuid.uuid4().hex
+                    temp_dir = TMP_UPLOADS_DIR / f"pid_{os.getpid()}_{uuid.uuid4().hex}"
                     temp_dir.mkdir(parents=True, exist_ok=True)
 
                 if bom_upload:
@@ -892,16 +945,31 @@ def _run_batch_cli(args: argparse.Namespace) -> int:
         print(f"[錯誤] 找不到指定的 Test Plan 檔案：{test_plan_path}", file=sys.stderr)
         return 1
 
+    bom_in: str | None = None
+    tp_in: str | None = None
     try:
-        bom_in, tp_in = _resolve_analyze_inputs(primary_path, test_plan_path, state.parse_workbook)
-        result = _run_analysis(
-            bom_path=bom_in,
-            test_plan_path=tp_in,
-            project_name=args.project_name,
-            repo=state.repo,
-            parse_workbook_fn=state.parse_workbook,
-            analyze_project_fn=state.analyze_project,
+        primary_parsed = state.parse_workbook(primary_path)
+        p_kind = str(primary_parsed.get("kind") or "").lower()
+        if "test_plan" in p_kind or "testplan" in p_kind:
+            bom_data = None
+            tp_data = primary_parsed
+            tp_in = primary_path
+        else:
+            bom_data = primary_parsed
+            bom_in = primary_path
+            tp_data = state.parse_workbook(test_plan_path) if test_plan_path else None
+            tp_in = test_plan_path
+        result = state.analyze_project(
+            checklist_items=state.repo.items,
+            bom_data=bom_data,
+            test_plan_data=tp_data,
         )
+        summary = result.setdefault("project_summary", {})
+        if args.project_name and str(args.project_name).strip():
+            summary["project_name"] = str(args.project_name).strip()
+        elif not summary.get("project_name"):
+            fallback_file = summary.get("bom_file") or summary.get("test_plan_file") or primary_path
+            summary["project_name"] = Path(str(fallback_file)).stem
     except state.UnsupportedWorkbookError as exc:
         print(f"[錯誤] 不支援的工作簿格式：{exc}", file=sys.stderr)
         return 1

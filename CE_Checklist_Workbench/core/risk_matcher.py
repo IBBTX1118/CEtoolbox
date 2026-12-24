@@ -987,9 +987,9 @@ def _join_test_plan(
 
 
 def _dedupe_parts(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Deduplicate identical parts across color sheets or empty-PN duplicates while keeping distinct variants."""
+    """Deduplicate identical parts across color sheets while preserving stronger flags, image, and test marks."""
     deduped: list[dict[str, Any]] = []
-    seen: set[tuple[Any, ...]] = set()
+    by_key: dict[tuple[Any, ...], dict[str, Any]] = {}
     for p in parts:
         pns = tuple(p.get("normalized_pns") or [])
         if pns:
@@ -1010,9 +1010,31 @@ def _dedupe_parts(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 _norm(p.get("color", "")),
                 _norm(p.get("source_variant", "")),
             )
-        if key not in seen:
-            seen.add(key)
-            deduped.append(p)
+        existing = by_key.get(key)
+        if existing is None:
+            copy_p = dict(p)
+            if "planned_tests" in copy_p and isinstance(copy_p["planned_tests"], list):
+                copy_p["planned_tests"] = list(copy_p["planned_tests"])
+            by_key[key] = copy_p
+            deduped.append(copy_p)
+        else:
+            if not existing.get("has_image") and p.get("has_image"):
+                existing["has_image"] = True
+                existing["sheet"] = p.get("sheet", existing.get("sheet"))
+                existing["row"] = p.get("row", existing.get("row"))
+            if existing.get("cosmetic_part") != "Y" and p.get("cosmetic_part") == "Y":
+                existing["cosmetic_part"] = "Y"
+            if existing.get("new_part") != "Y" and p.get("new_part") == "Y":
+                existing["new_part"] = "Y"
+            extra_tests = p.get("planned_tests") or []
+            if extra_tests:
+                merged = list(existing.get("planned_tests") or [])
+                seen_t = set(merged)
+                for t in extra_tests:
+                    if t not in seen_t:
+                        seen_t.add(t)
+                        merged.append(t)
+                existing["planned_tests"] = merged
     return deduped
 
 
@@ -1032,13 +1054,17 @@ def analyze_project(
     if bom_data is None and test_plan_data is None:
         raise ValueError("請至少提供一份 ME BOM 或 Rel. Test Plan 工作簿進行分析。")
 
-    # Allow passing a Test Plan alone as bom_path or test_plan_path
+    # Allow passing a Test Plan alone as bom_path or test_plan_path without mislabeling bom_file
+    is_tp_only = False
     if bom_data is not None and bom_data.get("kind") == "test_plan" and test_plan_data is None:
         test_plan_data = bom_data
+        bom_data = None
+        is_tp_only = True
     elif bom_data is None and test_plan_data is not None:
-        bom_data = test_plan_data
+        is_tp_only = True
 
-    raw_parts = list(bom_data.get("parts", []))
+    source_data = test_plan_data if is_tp_only else bom_data
+    raw_parts = list(source_data.get("parts", [])) if source_data else []
     parts = _dedupe_parts(raw_parts)
 
     coverage_mode, coverage_note, join_matched, join_unlisted, proj_tests, part_tp_map = _join_test_plan(

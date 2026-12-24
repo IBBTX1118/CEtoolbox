@@ -65,6 +65,18 @@ def default_export_path(project_name: str, fmt: str) -> Path:
     return DEFAULT_EXPORTS_DIR / f"{safe_name}_{stamp}.{ext}"
 
 
+_FORMULA_DASH_RE = re.compile(r"^-[A-Za-z_][A-Za-z0-9_.]*[\s(|]")
+
+
+def _safe_spreadsheet_cell(val: Any) -> Any:
+    """Neutralize spreadsheet formula injection while preserving numbers and normal negative text (e.g. -20°C)."""
+    if not isinstance(val, str) or not val:
+        return val
+    if val[0] in ("=", "+", "@", "\t", "\r") or _FORMULA_DASH_RE.match(val):
+        return "'" + val
+    return val
+
+
 def _esc(val: Any) -> str:
     return html.escape(str(val or ""), quote=True)
 
@@ -874,8 +886,8 @@ def export_xlsx(
     ws_sum.cell(1, 2, "內容").fill = header_fill
     ws_sum.cell(1, 2).font = header_font
     for idx, (k, v) in enumerate(sum_rows, start=2):
-        c1 = ws_sum.cell(idx, 1, k)
-        c2 = ws_sum.cell(idx, 2, v)
+        c1 = ws_sum.cell(idx, 1, _safe_spreadsheet_cell(k))
+        c2 = ws_sum.cell(idx, 2, _safe_spreadsheet_cell(v))
         c1.font = Font(name="微軟正黑體", size=10, bold=True)
         c2.font = body_font
         c1.border = border
@@ -966,7 +978,7 @@ def export_xlsx(
             r.get("ce_action_note", ""),
         ]
         for ci, v in enumerate(vals, start=1):
-            c = ws_risk.cell(ri, ci, v)
+            c = ws_risk.cell(ri, ci, _safe_spreadsheet_cell(v))
             c.font = body_font
             c.border = border
             c.alignment = Alignment(vertical="top", wrap_text=True)
@@ -1040,7 +1052,7 @@ def export_xlsx(
                 ", ".join(mp.get("missing_tests", [])),
             ]
             for ci, v in enumerate(vals, start=1):
-                c = ws_parts.cell(pr, ci, v)
+                c = ws_parts.cell(pr, ci, _safe_spreadsheet_cell(v))
                 c.font = body_font
                 c.border = border
                 c.alignment = Alignment(vertical="top", wrap_text=True)
@@ -1107,23 +1119,26 @@ def export_csv(
         )
         writer.writerow(
             [
-                proj,
-                r.get("sn", ""),
-                r.get("risk_level", ""),
-                ", ".join(_owner_roles_of(r)),
-                r.get("category_name", ""),
-                r.get("part_scenario", ""),
-                r.get("check_point", ""),
-                r.get("failure_risk", ""),
-                r.get("suggested_tests", ""),
-                "; ".join(r.get("missing_tests", [])),
-                r.get("industrial_standards", ""),
-                r.get("design_criteria", ""),
-                r.get("reference_models", ""),
-                r.get("lesson_learn", ""),
-                r.get("review_status", ""),
-                parts_str,
-                r.get("ce_action_note", ""),
+                _safe_spreadsheet_cell(x)
+                for x in [
+                    proj,
+                    r.get("sn", ""),
+                    r.get("risk_level", ""),
+                    ", ".join(_owner_roles_of(r)),
+                    r.get("category_name", ""),
+                    r.get("part_scenario", ""),
+                    r.get("check_point", ""),
+                    r.get("failure_risk", ""),
+                    r.get("suggested_tests", ""),
+                    "; ".join(r.get("missing_tests", [])),
+                    r.get("industrial_standards", ""),
+                    r.get("design_criteria", ""),
+                    r.get("reference_models", ""),
+                    r.get("lesson_learn", ""),
+                    r.get("review_status", ""),
+                    parts_str,
+                    r.get("ce_action_note", ""),
+                ]
             ]
         )
 

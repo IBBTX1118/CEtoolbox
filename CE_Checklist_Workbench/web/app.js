@@ -840,14 +840,20 @@
       return;
     }
     const payload = buildExportPayload({ format: fmt, out_path: outPath || undefined });
-    const res = await fetch("/api/export", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    let res;
+    try {
+      res = await fetch("/api/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } catch (err) {
+      toast(`匯出連線失敗：${err.message || err}`, "err");
+      return;
+    }
 
     if (outPath) {
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       const msgEl = $("exp-path-msg");
       msgEl.hidden = false;
       if (!res.ok) {
@@ -882,12 +888,19 @@
 
   async function openSummaryText() {
     if (!state.analysis) return;
-    const res = await fetch("/api/summary-text", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(buildExportPayload()),
-    });
-    const data = await res.json();
+    let res;
+    let data;
+    try {
+      res = await fetch("/api/summary-text", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildExportPayload()),
+      });
+      data = await res.json().catch(() => ({}));
+    } catch (err) {
+      toast(`產生摘要連線失敗：${err.message || err}`, "err");
+      return;
+    }
     if (!res.ok) {
       toast(data.error || "產生摘要失敗", "err");
       return;
@@ -911,11 +924,20 @@
     $("btn-reload-db").addEventListener("click", async () => {
       try {
         const res = await fetch("/api/reload", { method: "POST" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
         state.facets = {};
         await loadHealth();
         await fetchChecklist();
-        toast("已重新載入 SSOT Excel 資料庫");
+        if (data.source === "json_fallback") {
+          toast(data.warning || "Excel 無法讀取，已降級載入離線快取", "err");
+        } else if (data.warning) {
+          toast(`已重載 Excel（提醒：${data.warning}）`, "err");
+        } else if (state.analysis) {
+          toast("已重載 SSOT Excel（BOM 核對頁請重新執行分析以套用最新條目）");
+        } else {
+          toast("已重新載入 SSOT Excel 資料庫");
+        }
       } catch (err) {
         toast(`重新載入失敗：${err.message || err}`, "err");
       }
