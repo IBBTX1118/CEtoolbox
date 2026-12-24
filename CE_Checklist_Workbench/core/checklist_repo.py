@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import unicodedata
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,8 @@ CATEGORY_SPECS: list[tuple[int, str, str]] = LEGACY_CATEGORY_SPECS + [
 ]
 
 DEFAULT_CHECKED_Y = {"1-1", "1-5", "1-9"}
+
+_SEVERITY_CANON = {"high": "High", "medium": "Medium", "info": "Info"}
 
 _SEARCH_TEXT_FIELDS = (
     "sn",
@@ -138,6 +141,7 @@ class ChecklistRepo:
         self.workbook_version: str = "T"
         self.workbook_format: str = "ssot_xlsx"
         self._by_sn: dict[str, dict[str, Any]] = {}
+        self._duplicate_sns: list[str] = []
 
     def _status_dict(self) -> dict[str, Any]:
         return {
@@ -152,6 +156,8 @@ class ChecklistRepo:
 
     def _load_from_ssot_sheet(self, ws, wb_version: str) -> tuple[list[dict[str, Any]], str]:
         items: list[dict[str, Any]] = []
+        seen_sns: set[str] = set()
+        self._duplicate_sns = []
         header_row = next(ws.iter_rows(min_row=1, max_row=1, values_only=True), ())
         hdr_map = {str(h).strip(): idx for idx, h in enumerate(header_row) if h is not None}
 
@@ -165,6 +171,10 @@ class ChecklistRepo:
             sn = _cell_str(row[0]).strip()
             if not sn:
                 continue
+            if sn in seen_sns:
+                self._duplicate_sns.append(sn)
+                continue
+            seen_sns.add(sn)
             cname = get_col(row, "分類", 1).strip()
             cid = CATEGORY_NAME_TO_ID.get(cname, 0)
             if cid == 0 and "-" in sn:
@@ -194,8 +204,8 @@ class ChecklistRepo:
             elif sn == "1-11":
                 images.append("assets/img_1_11_ni_release.png")
 
-            sev_raw = get_col(row, "預設風險等級", 12).strip()
-            default_severity = sev_raw if sev_raw in ("High", "Medium", "Info") else "Medium"
+            sev_raw = get_col(row, "預設風險等級", 12).strip().casefold()
+            default_severity = _SEVERITY_CANON.get(sev_raw, "Medium")
             default_owners = _parse_owners(get_col(row, "建議責任RD", 13)) or _infer_fallback_owners(cname)
 
             items.append(
@@ -367,6 +377,9 @@ class ChecklistRepo:
             self.workbook_version = wb_version
             self.source = "xlsx"
             self.warning = ""
+            if self._duplicate_sns:
+                dups = "、".join(sorted(set(self._duplicate_sns)))
+                self.warning = f"Excel 內有重複 SN（{dups}），已僅保留第一筆，請修正後重載。"
             self.pending_ce_count = sum(1 for it in items if it.get("is_pending_ce"))
             self._by_sn = {it["sn"]: it for it in items}
 
@@ -383,10 +396,10 @@ class ChecklistRepo:
                 try:
                     _atomic_write_json(self.json_path, payload)
                 except OSError as cache_exc:
-                    self.warning = f"Excel 載入成功，但快取寫入失敗：{cache_exc}"
+                    self.warning = (self.warning + " " if self.warning else "") + f"Excel 載入成功，但快取寫入失敗：{cache_exc}"
             return self._status_dict()
 
-        except (PermissionError, OSError) as exc:
+        except (PermissionError, OSError, zipfile.BadZipFile, KeyError) as exc:
             if not self.json_path.is_file():
                 raise
             items, wb_version = self._load_from_json()

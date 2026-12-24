@@ -659,58 +659,6 @@ def _build_db_sheet(wb: openpyxl.Workbook, records: list[dict[str, Any]]) -> Non
     )
 
 
-def _build_pending_sheet(wb: openpyxl.Workbook, pending_rows: list[dict[str, Any]]) -> None:
-    ws = wb.create_sheet(PENDING_SHEET_NAME)
-    ws.views.sheetView[0].showGridLines = True
-    headers = [
-        ("SN", 10),
-        ("分類", 14),
-        ("零件/應用場景", 24),
-        ("Check Point", 30),
-        ("待確認類別", 22),
-        ("現況與衝突/缺漏說明", 46),
-        ("建議CE確認動作", 42),
-    ]
-    ws.row_dimensions[1].height = 28
-    for ci, (t, w) in enumerate(headers, start=1):
-        c = ws.cell(1, ci, t)
-        c.font = HDR_FONT
-        c.fill = PatternFill("solid", fgColor="85520F")
-        c.border = THIN_BORDER
-        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        ws.column_dimensions[get_column_letter(ci)].width = w
-
-    for ri, item in enumerate(pending_rows, start=2):
-        vals = [
-            item["sn"],
-            item["category_name"],
-            item["part_scenario"],
-            item["check_point"],
-            item["pending_categories"],
-            item["detail"],
-            item["suggested_action"],
-        ]
-        fill = AMBER_FILL if ri % 2 == 0 else WHITE_FILL
-        for ci, v in enumerate(vals, start=1):
-            c = ws.cell(ri, ci, v)
-            c.font = SN_FONT if ci == 1 else BODY_FONT
-            c.fill = fill
-            c.border = THIN_BORDER
-            c.alignment = Alignment(
-                horizontal="center" if ci in (1, 2) else "left",
-                vertical="top",
-                wrap_text=True,
-            )
-        ws.row_dimensions[ri].height = _estimate_row_height(
-            [(str(v), headers[i][1]) for i, v in enumerate(vals)],
-            min_h=28.0,
-            max_h=160.0,
-        )
-
-    ws.freeze_panes = "A2"
-    ws.auto_filter.ref = f"A1:G{len(pending_rows) + 1}"
-
-
 def _build_images_sheet(wb: openpyxl.Workbook) -> None:
     ws = wb.create_sheet(IMAGES_SHEET_NAME)
     ws.views.sheetView[0].showGridLines = False
