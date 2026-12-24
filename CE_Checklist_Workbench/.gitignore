@@ -1,0 +1,15 @@
+build/
+dist/
+clean_env/
+__pycache__/
+*.pyc
+*.pyo
+workbook/
+workbooks/
+exports/
+data/tmp_uploads/
+archive/
+.vscode/
+*.log
+~$*.xlsx
+~$*.xlsm

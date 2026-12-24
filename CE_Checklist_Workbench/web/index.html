@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CE Design Review — 資料庫檢索與 BOM 風險核對</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Minimal Top Navigation Bar (No Sidebar!) -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
+            <rect width="32" height="32" rx="8" fill="url(#ceGrad)"/>
+            <path d="M9.5 16.5L13.8 20.8L22.8 11.2" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <defs>
+              <linearGradient id="ceGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#2757bd"/>
+                <stop offset="1" stop-color="#14919b"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-meta">
+          <span class="brand-title">CE Design Review</span>
+          <span class="brand-sub">物料風險資料庫與 BOM 核對</span>
+        </div>
+      </div>
+
+      <nav class="page-switch" role="tablist" aria-label="主要頁面切換">
+        <button id="tab-btn-db" class="page-pill" type="button" role="tab" aria-selected="true" aria-controls="page-db" data-page="db">
+          <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.5 12.5 17 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span>資料庫檢索</span>
+          <span id="badge-db-total" class="pill-count">—</span>
+        </button>
+        <button id="tab-btn-bom" class="page-pill" type="button" role="tab" aria-selected="false" aria-controls="page-bom" data-page="bom">
+          <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 4.5h13v11h-13zM3.5 8.5h13M8 8.5v7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+          <span>BOM 核對與摘要</span>
+          <span id="badge-bom-hl" class="pill-count pill-accent" hidden>0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div id="db-status-chip" class="status-chip" title="資料庫連線狀態">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="db-status-text">載入中…</span>
+        </div>
+        <button id="btn-reload-db" class="icon-btn" type="button" title="從 SSOT Excel 重新載入資料庫" aria-label="重新載入資料庫">
+          <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.4 10a6.4 6.4 0 1 1-1.9-4.5M16.4 3.5v3.7h-3.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="btn-theme" class="icon-btn" type="button" title="切換深色／淺色模式" aria-label="切換深色／淺色模式" aria-pressed="false">
+          <svg id="ico-moon" class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 12.8A6.8 6.8 0 0 1 7.2 3.8a7 7 0 1 0 9 9Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+          <svg id="ico-sun" class="ico" viewBox="0 0 20 20" aria-hidden="true" hidden><circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 2.2v1.6M10 16.2v1.6M2.2 10h1.6M16.2 10h1.6M4.5 4.5l1.1 1.1M14.4 14.4l1.1 1.1M15.5 4.5l-1.1 1.1M5.6 14.4l-1.1 1.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="fallback-banner" class="banner-warn" role="alert" hidden></div>
+
+    <!-- ============================================================
+         PAGE 1: 資料庫檢索介面 (Full-width Master-Detail)
+         ============================================================ -->
+    <main id="page-db" class="page-view" role="tabpanel" aria-labelledby="tab-btn-db">
+      <section class="glass-card filter-bar">
+        <div class="filter-primary-row">
+          <div class="search-wrap">
+            <svg class="ico search-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.5 12.5 17 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <input id="db-q" type="search" placeholder="搜尋 SN、關鍵字、失效機理、標準編號、參考型號（支援多詞空白分隔，如：Pogo Pin 電鍍）">
+          </div>
+
+          <label class="chip-toggle" for="db-pending-only">
+            <input id="db-pending-only" type="checkbox">
+            <span>僅待CE確認</span>
+          </label>
+
+          <button id="btn-db-adv-toggle" class="btn btn-ghost" type="button" aria-expanded="false" aria-controls="db-adv-panel">
+            進階篩選
+            <span id="db-adv-badge" class="mini-badge" hidden>0</span>
+          </button>
+
+          <button id="btn-db-reset" class="btn btn-secondary" type="button">重設</button>
+
+          <div class="result-counter">
+            <strong id="db-result-count">0</strong>
+            <span>筆結果</span>
+          </div>
+        </div>
+
+        <div id="db-cat-pills" class="cat-pills" role="group" aria-label="材質分類快篩"></div>
+
+        <div id="db-adv-panel" class="adv-grid" hidden>
+          <div class="field">
+            <label for="db-scenario">零件 / 應用場景</label>
+            <select id="db-scenario"><option value="">全部場景</option></select>
+          </div>
+          <div class="field">
+            <label for="db-material">材質細項</label>
+            <select id="db-material"><option value="">全部材質</option></select>
+          </div>
+          <div class="field">
+            <label for="db-process">製程 / 表面處理</label>
+            <select id="db-process"><option value="">全部製程</option></select>
+          </div>
+          <div class="field">
+            <label for="db-owner">建議責任 RD</label>
+            <select id="db-owner"><option value="">全部角色</option></select>
+          </div>
+          <div class="field">
+            <label for="db-severity">預設風險等級</label>
+            <select id="db-severity">
+              <option value="">全部等級</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Info">Info</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="db-standard">工業標準</label>
+            <input id="db-standard" type="text" list="db-std-list" placeholder="如：EN 1811">
+            <datalist id="db-std-list"></datalist>
+          </div>
+          <div class="field">
+            <label for="db-ref-model">參考型號</label>
+            <input id="db-ref-model" type="text" list="db-ref-list" placeholder="如：BHC133">
+            <datalist id="db-ref-list"></datalist>
+          </div>
+        </div>
+      </section>
+
+      <div class="master-detail">
+        <section class="glass-card list-pane" aria-label="資料庫條目清單">
+          <div id="db-list-body" class="list-scroll">
+            <div class="empty-state">載入資料庫中…</div>
+          </div>
+        </section>
+
+        <aside id="db-detail-pane" class="glass-card detail-pane" aria-live="polite">
+          <div id="db-detail-empty" class="empty-state">
+            <svg class="ico-xl" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 9h8M8 13h8M8 17h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <p>點選左側任一條目，檢視完整風險失效、失效機制（Lesson Learn）、建議驗證測試、工業標準與參考圖示。</p>
+          </div>
+          <div id="db-detail-body" class="detail-scroll" hidden></div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- ============================================================
+         PAGE 2: BOM 核對與摘要報告 (Top Import + Audit + Live Summary)
+         ============================================================ -->
+    <main id="page-bom" class="page-view" role="tabpanel" aria-labelledby="tab-btn-bom" hidden>
+      <!-- Collapsed compact strip after analysis completes -->
+      <section id="bom-compact-bar" class="glass-card compact-import-bar" hidden>
+        <div class="compact-info">
+          <span class="tag tag-accent" id="cb-project-name">專案名稱</span>
+          <span class="compact-meta" id="cb-files-meta"></span>
+        </div>
+        <div class="compact-actions">
+          <button id="btn-expand-import" class="btn btn-secondary" type="button">更換檔案 / 重新核對</button>
+        </div>
+      </section>
+
+      <!-- Full import card -->
+      <section id="bom-import-card" class="glass-card import-card">
+        <div class="import-head">
+          <div>
+            <h2>導入新專案 BOM 與測試需求</h2>
+            <p>唯讀高速解析 ME BOM（支援多色版、垂直合併、MESH 與 OpenXML 部品縮圖）及選填 Rel. Test Plan。</p>
+          </div>
+          <label class="chip-toggle" for="bom-use-path">
+            <input id="bom-use-path" type="checkbox">
+            <span>使用本機路徑（大檔免上傳）</span>
+          </label>
+        </div>
+
+        <div class="import-grid">
+          <div class="import-slot">
+            <div class="slot-label">ME BOM 工作簿（.xlsx）</div>
+            <div id="dz-bom" class="dropzone" tabindex="0">
+              <input id="file-bom" type="file" accept=".xlsx" hidden>
+              <div class="dz-text">
+                <strong id="dz-bom-title">拖放或點擊選擇 ME BOM .xlsx</strong>
+                <span id="dz-bom-sub">未選擇檔案</span>
+              </div>
+              <button id="btn-clear-bom" class="icon-btn" type="button" title="清除 BOM" aria-label="清除 BOM" hidden>
+                <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </button>
+              <button id="btn-pick-bom" class="btn btn-secondary" type="button">瀏覽</button>
+            </div>
+            <input id="path-bom" class="path-input" type="text" placeholder="完整路徑，例如：C:\...\ME BOM.xlsx" hidden>
+          </div>
+
+          <div class="import-slot">
+            <div class="slot-label">Rel. Test Plan（.xlsx，選填）</div>
+            <div id="dz-tp" class="dropzone" tabindex="0">
+              <input id="file-tp" type="file" accept=".xlsx" hidden>
+              <div class="dz-text">
+                <strong id="dz-tp-title">拖放或點擊選擇 Test Plan .xlsx</strong>
+                <span id="dz-tp-sub">匯入後可自動偵測測試覆蓋缺口</span>
+              </div>
+              <button id="btn-clear-tp" class="icon-btn" type="button" title="清除 Test Plan" aria-label="清除 Test Plan" hidden>
+                <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </button>
+              <button id="btn-pick-tp" class="btn btn-secondary" type="button">瀏覽</button>
+            </div>
+            <input id="path-tp" class="path-input" type="text" placeholder="完整路徑，例如：C:\...\Rel. test plan.xlsx" hidden>
+          </div>
+
+          <div class="import-submit">
+            <div class="field">
+              <label for="bom-proj-name">專案名稱（選填）</label>
+              <input id="bom-proj-name" type="text" placeholder="預設自動從檔名帶入">
+            </div>
+            <button id="btn-run-audit" class="btn btn-primary btn-run" type="button">
+              <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5 15.5 10 6 15.5V4.5Z" fill="currentColor"/></svg>
+              <span>開始核對</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="bom-error" class="inline-error" role="alert" hidden></div>
+      </section>
+
+      <!-- Workspace after analysis -->
+      <div id="bom-workspace" class="audit-layout" hidden>
+        <section class="audit-main">
+          <!-- Compact KPI strip -->
+          <div class="kpi-strip">
+            <div class="kpi-pill"><span>總料件</span><strong id="kpi-parts">0</strong></div>
+            <div class="kpi-pill"><span>命中條目</span><strong id="kpi-risks">0</strong></div>
+            <div class="kpi-pill kpi-high"><span>High</span><strong id="kpi-high">0</strong></div>
+            <div class="kpi-pill kpi-gap"><span>測試缺口</span><strong id="kpi-gap">0</strong></div>
+            <div class="kpi-pill kpi-warn"><span>待CE確認</span><strong id="kpi-pending">0</strong></div>
+            <div id="kpi-cov-note" class="kpi-note"></div>
+          </div>
+
+          <!-- Toolbar -->
+          <div class="glass-card audit-toolbar">
+            <div class="segmented" role="group" aria-label="核對視圖切換">
+              <button class="seg-btn active" type="button" data-audit-view="risk">條目視圖</button>
+              <button class="seg-btn" type="button" data-audit-view="part">料件視圖</button>
+            </div>
+
+            <div class="segmented" role="group" aria-label="風險等級篩選">
+              <button class="seg-btn active" type="button" data-level="ALL">全部</button>
+              <button class="seg-btn" type="button" data-level="High">High</button>
+              <button class="seg-btn" type="button" data-level="Medium">Medium</button>
+              <button class="seg-btn" type="button" data-level="Info">Info</button>
+            </div>
+
+            <label class="chip-toggle" for="audit-gap-only">
+              <input id="audit-gap-only" type="checkbox">
+              <span>缺口</span>
+            </label>
+            <label class="chip-toggle" for="audit-hl-only">
+              <input id="audit-hl-only" type="checkbox">
+              <span>僅 Highlight</span>
+            </label>
+
+            <input id="audit-q" class="toolbar-search" type="search" placeholder="篩選 SN、料號、品名、材質…">
+
+            <div class="toolbar-btns">
+              <button id="btn-hl-high" class="btn btn-ghost" type="button">勾高風險</button>
+              <button id="btn-hl-all" class="btn btn-ghost" type="button">全選</button>
+              <button id="btn-hl-none" class="btn btn-ghost" type="button">清空</button>
+            </div>
+          </div>
+
+          <!-- Audit list containers -->
+          <div id="audit-risk-view" class="risk-stack"></div>
+          <div id="audit-part-view" class="part-table-wrap glass-card" hidden></div>
+        </section>
+
+        <!-- Right Sticky Live Highlight Summary & Export Panel -->
+        <aside class="glass-card summary-rail" aria-label="已 Highlight 專案摘要與匯出">
+          <div class="summary-head">
+            <div>
+              <h3>Highlight 摘要報告</h3>
+              <p id="sum-sub">已勾選 <strong id="sum-count">0</strong> 項準備分享給 RD</p>
+            </div>
+          </div>
+
+          <div id="sum-role-chips" class="sum-roles"></div>
+
+          <div id="sum-list" class="sum-list">
+            <div class="empty-mini">尚未勾選任何 Highlight 項目。</div>
+          </div>
+
+          <div class="sum-actions">
+            <button id="btn-exp-html" class="btn btn-primary btn-block" type="button">匯出離線 HTML 報告</button>
+            <div class="sum-btn-row">
+              <button id="btn-exp-xlsx" class="btn btn-secondary" type="button">匯出 Excel</button>
+              <button id="btn-copy-summary" class="btn btn-secondary" type="button">複製摘要文字</button>
+            </div>
+
+            <details class="adv-export">
+              <summary>進階匯出 / 指定路徑儲存</summary>
+              <div class="adv-export-body">
+                <button id="btn-exp-csv" class="btn btn-ghost btn-block" type="button">下載 CSV 明細 (.csv)</button>
+                <input id="exp-path" class="path-input" type="text" placeholder="選填本機輸出路徑">
+                <div class="sum-btn-row">
+                  <select id="exp-path-fmt" aria-label="指定路徑格式">
+                    <option value="html">HTML</option>
+                    <option value="xlsx">Excel</option>
+                    <option value="csv">CSV</option>
+                  </select>
+                  <button id="btn-exp-path" class="btn btn-secondary" type="button">儲存</button>
+                </div>
+                <div id="exp-path-msg" class="path-msg" hidden></div>
+              </div>
+            </details>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- Image Lightbox -->
+  <dialog id="img-dialog" class="modal-dialog" aria-labelledby="img-dialog-title">
+    <div class="modal-head">
+      <h3 id="img-dialog-title">參考圖示預覽</h3>
+      <button id="btn-img-close" class="icon-btn" type="button" aria-label="關閉">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="modal-body img-modal-body">
+      <img id="img-dialog-el" src="" alt="圖示預覽">
+    </div>
+  </dialog>
+
+  <!-- Summary Text Preview Modal -->
+  <dialog id="text-dialog" class="modal-dialog text-modal" aria-labelledby="text-dialog-title">
+    <div class="modal-head">
+      <h3 id="text-dialog-title">Email / Teams 摘要文字</h3>
+      <button id="btn-text-close" class="icon-btn" type="button" aria-label="關閉">
+        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <textarea id="summary-textarea" readonly rows="16"></textarea>
+      <div class="modal-foot">
+        <button id="btn-modal-copy" class="btn btn-primary" type="button">複製到剪貼簿</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast-box" class="toast-box" aria-live="polite"></div>
+</body>
+</html>
