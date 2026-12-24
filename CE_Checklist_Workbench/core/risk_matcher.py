@@ -144,10 +144,23 @@ _TEST_CONCEPTS: dict[str, tuple[str, ...]] = {
 }
 
 
+# Short ASCII abbreviations that must match as whole tokens (e.g. 'mit' must not fire on limit/permit/submit)
+_BOUNDED_KW = {"mit", "rca", "mek", "dsc", "xrf", "eds", "mfi", "tdr", "cass", "so2"}
+
+# Planned-test names too generic to prove coverage of any specific requirement
+_GENERIC_TEST_WORDS = {"測試", "试验", "試驗", "驗證", "檢測", "test", "tests"}
+
+
 def _norm(text: Any) -> str:
     if text is None:
         return ""
     return " ".join(unicodedata.normalize("NFKC", str(text)).casefold().split())
+
+
+def _kw_in(kw: str, text: str) -> bool:
+    if kw in _BOUNDED_KW:
+        return re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", text) is not None
+    return kw in text
 
 
 def _test_concepts(text: str) -> set[str]:
@@ -158,7 +171,7 @@ def _test_concepts(text: str) -> set[str]:
     for concept, kws in _TEST_CONCEPTS.items():
         if concept == "adhesion" and "水煮" in nt:
             continue
-        if any(kw in nt for kw in kws):
+        if any(_kw_in(kw, nt) for kw in kws):
             found.add(concept)
     return found
 
@@ -189,7 +202,11 @@ def _evaluate_test_coverage(suggested_tests_raw: str, planned_tests: list[str]) 
     for req in req_lines:
         req_n = _norm(req)
         req_c = _test_concepts(req)
-        direct_hit = any(req_n in pn or pn in req_n for pn in planned_norm if len(pn) >= 2)
+        direct_hit = any(
+            req_n in pn or pn in req_n
+            for pn in planned_norm
+            if len(pn) >= 2 and pn not in _GENERIC_TEST_WORDS
+        )
         concept_hit = bool(req_c & planned_concepts)
         if direct_hit or concept_hit:
             covered.append(req)
@@ -372,7 +389,7 @@ def _match_part_to_item(
         is_screw = bool(re.search(r"(?:\bscrews?\b|螺絲|螺丝|\bbolt\b)", blob)) and not re.search(r"(?:o-?ring|silicone|silicon|rubber|lsr)", blob)
         is_brass = bool(re.search(r"(?:brass|黃銅|黄铜|c3604|c6801|c46500)", blob)) or (re.search(r"\bcu\b", mat) and is_pin)
         is_becu = bool(re.search(r"(?:鈹銅|铍铜|becu|c17200)", blob))
-        is_plated = bool(re.search(r"(?:鍍|镀|plat|gold|au|ni|ag|zn|pvd|鈍化|钝化|cu\d|pd\d)", fin))
+        is_plated = bool(re.search(r"(?:鍍|镀|plat|nickel|\bgold\b|\bau\b|\bni\b|\bag\b|\bzn\b|pvd|鈍化|钝化|cu\d|pd\d)", fin))
         is_al_anodize = bool(re.search(r"(?:陽極|阳极|anodiz)", fin)) or (
             bool(re.search(r"(?:alumini?um|\bal\s*\d{4}\b|鋁|铝)", mat)) and bool(fin and fin not in _MISSING)
         )
@@ -398,7 +415,7 @@ def _match_part_to_item(
                 return True, 2, 2, ["材質符合黃銅 (無鉛法規/加工檢核)"]
             return False, 0, 0, []
         if sn == "1-7":
-            if is_pin and ("gold" in fin or "au" in fin or "鍍金" in fin or "镀金" in fin):
+            if is_pin and ("gold" in fin or re.search(r"\bau\b", fin) or "鍍金" in fin or "镀金" in fin):
                 return True, 3, 3, ["零件符合 Contact/Metal Pin", "製程符合鍍金 (硬金/軟金檢查)"]
             return False, 0, 0, []
         if sn in ("1-8", "1-9", "1-10"):
