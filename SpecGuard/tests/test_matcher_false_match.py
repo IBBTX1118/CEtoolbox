@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo
-from CE_Checklist_Workbench.core.risk_matcher import (
+from SpecGuard.core.checklist_repo import ChecklistRepo
+from SpecGuard.core.risk_matcher import (
     _detect_part_categories,
     _evaluate_test_coverage,
     _join_test_plan,
@@ -194,7 +194,7 @@ class TestCalibrationRules(unittest.TestCase):
     def test_build_ssot_refuses_overwrite_without_force(self) -> None:
         import tempfile
         from pathlib import Path
-        from CE_Checklist_Workbench.scripts.build_ssot_checklist import build_ssot
+        from SpecGuard.scripts.build_ssot_checklist import build_ssot
 
         with tempfile.TemporaryDirectory() as td:
             target = Path(td) / "existing.xlsx"

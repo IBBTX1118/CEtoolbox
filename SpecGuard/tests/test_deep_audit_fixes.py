@@ -13,10 +13,10 @@ from unittest import mock
 
 import openpyxl
 
-from CE_Checklist_Workbench import app as wb_app
-from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo
-from CE_Checklist_Workbench.core.report_exporter import export_csv, export_xlsx
-from CE_Checklist_Workbench.core.risk_matcher import _dedupe_parts, analyze_project
+from SpecGuard import app as wb_app
+from SpecGuard.core.checklist_repo import ChecklistRepo
+from SpecGuard.core.report_exporter import export_csv, export_xlsx
+from SpecGuard.core.risk_matcher import _dedupe_parts, analyze_project
 
 
 class TestDeepAuditFixes(unittest.TestCase):

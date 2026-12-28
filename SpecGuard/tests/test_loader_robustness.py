@@ -11,7 +11,7 @@ from pathlib import Path
 
 import openpyxl
 
-from CE_Checklist_Workbench.core.checklist_repo import (
+from SpecGuard.core.checklist_repo import (
     DEFAULT_ASSETS_DIR,
     DEFAULT_JSON_PATH,
     DEFAULT_SSOT_XLSX,

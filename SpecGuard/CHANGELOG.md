@@ -1,4 +1,4 @@
-# Riskora 更新紀錄
+# SpecGuard 更新紀錄
 
 ## 1.1.0
 

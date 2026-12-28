@@ -16,13 +16,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from CE_Checklist_Workbench.app import WorkbenchState, _prepare_export_results, start_http_server
-from CE_Checklist_Workbench.core.bom_parser import parse_workbook
-from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo
-from CE_Checklist_Workbench.core.report_exporter import build_summary_text, export_html, export_xlsx
-from CE_Checklist_Workbench.core.risk_matcher import _dedupe_parts, analyze_project
+from SpecGuard.app import WorkbenchState, _prepare_export_results, start_http_server
+from SpecGuard.core.bom_parser import parse_workbook
+from SpecGuard.core.checklist_repo import ChecklistRepo
+from SpecGuard.core.report_exporter import build_summary_text, export_html, export_xlsx
+from SpecGuard.core.risk_matcher import _dedupe_parts, analyze_project
 
-HDT806_BOM = REPO_ROOT / "CE_Checklist_Workbench" / "workbook" / "HDT806_ME_BOM_V17_20261222-1.xlsx"
+HDT806_BOM = REPO_ROOT / "SpecGuard" / "workbook" / "HDT806_ME_BOM_V17_20261222-1.xlsx"
 
 
 @unittest.skipUnless(HDT806_BOM.is_file(), "HDT806 BOM fixture not present")

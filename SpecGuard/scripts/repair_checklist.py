@@ -5,9 +5,9 @@ Strictly read-only on the original `.xlsm` source file:
 
 Outputs:
   - Checklist/CE Design Review Checklist -Material Application_S_Repaired.xlsx
-  - CE_Checklist_Workbench/data/checklist.json
-  - CE_Checklist_Workbench/assets/img_1_2_pogo_deflection.png
-  - CE_Checklist_Workbench/assets/img_1_11_ni_release.png
+  - SpecGuard/data/checklist.json
+  - SpecGuard/assets/img_1_2_pogo_deflection.png
+  - SpecGuard/assets/img_1_11_ni_release.png
 """
 
 from __future__ import annotations
@@ -166,7 +166,7 @@ def _estimate_row_height(texts_and_widths: list[tuple[str, float]], min_h: float
 
 
 def extract_embedded_images(xlsm_path: Path) -> None:
-    """Extract the two embedded PNGs from original .xlsm to CE_Checklist_Workbench/assets."""
+    """Extract the two embedded PNGs from original .xlsm to SpecGuard/assets."""
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(xlsm_path, "r") as zf:
         img2_bytes = zf.read("xl/media/image2.png")  # G3 (1-2), 811x736

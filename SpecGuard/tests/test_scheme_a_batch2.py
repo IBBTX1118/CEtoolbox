@@ -15,11 +15,11 @@ from urllib.request import urlopen
 
 import openpyxl
 
-from CE_Checklist_Workbench import app as wb_app
-from CE_Checklist_Workbench.core.bom_parser import parse_workbook
-from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo
-from CE_Checklist_Workbench.core.report_exporter import export_html, export_xlsx
-from CE_Checklist_Workbench.core.risk_matcher import (
+from SpecGuard import app as wb_app
+from SpecGuard.core.bom_parser import parse_workbook
+from SpecGuard.core.checklist_repo import ChecklistRepo
+from SpecGuard.core.report_exporter import export_html, export_xlsx
+from SpecGuard.core.risk_matcher import (
     _detect_part_categories,
     _match_part_to_item,
     analyze_project,

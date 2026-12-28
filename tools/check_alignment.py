@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PARTVERA = ROOT / "Partvera"
-RISKORA = ROOT / "CE_Checklist_Workbench"
+SPECGUARD = ROOT / "SpecGuard"
 
 
 class Alignment(unittest.TestCase):
@@ -13,10 +13,10 @@ class Alignment(unittest.TestCase):
         for file in ("web/foundation.css", "setup_env.ps1"):
             with self.subTest(file=file):
                 self.assertEqual((PARTVERA / file).read_text("utf-8-sig"),
-                                 (RISKORA / file).read_text("utf-8-sig"))
+                                 (SPECGUARD / file).read_text("utf-8-sig"))
 
     def test_versions_and_assets(self):
-        for folder, name in ((PARTVERA, "Partvera"), (RISKORA, "Riskora")):
+        for folder, name in ((PARTVERA, "Partvera"), (SPECGUARD, "SpecGuard")):
             with self.subTest(product=name):
                 version = (folder / "VERSION").read_text("utf-8-sig").strip()
                 self.assertRegex(version, r"^(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}$")
@@ -46,7 +46,7 @@ class Alignment(unittest.TestCase):
                     result[re.sub(r"[-_.]+", "-", package.lower())] = version
             return result
 
-        left, right = pins(PARTVERA), pins(RISKORA)
+        left, right = pins(PARTVERA), pins(SPECGUARD)
         common = left.keys() & right.keys()
         self.assertTrue({"pyinstaller", "pywebview", "openpyxl"} <= common)
         for package in common:

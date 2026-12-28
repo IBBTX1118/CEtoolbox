@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Riskora 工作台 使用說明書（Rev T）</title>
+  <title>SpecGuard 工作台 使用說明書（Rev T）</title>
   <style>
     :root {
       color-scheme: light;
@@ -461,7 +461,7 @@
           <path d="M5 12.5 9.5 17 19 7"/>
         </svg>
       </div>
-      <div class="brand-title">Riskora 使用說明書</div>
+      <div class="brand-title">SpecGuard 使用說明書</div>
       <span class="brand-ver">v1.0 · DB Rev T</span>
     </div>
     <div class="topbar-controls">
@@ -506,7 +506,7 @@
 
     <main class="main">
       <section class="hero">
-        <h1>Riskora — 物料風險資料庫與 BOM 核對工作台</h1>
+        <h1>SpecGuard — 物料風險資料庫與 BOM 核對工作台</h1>
         <p>專為 CE 工程師打造的離線桌面審查工具。將 119 筆物料失效經驗（含金屬、塑膠橡膠、皮革編織品、包裝、線材接頭、PCB/FPC、Switch、EE 與輔材/膠黏劑）與新專案 ME BOM 自動比對，協助提前預警高風險料件並一鍵產出可分享給各 RD 的風險摘要報告。</p>
         <div class="hero-pills">
           <span class="pill">免安裝 Python · 解壓即用</span>
@@ -520,7 +520,7 @@
       <section id="sec-quickstart" class="doc-section">
         <div class="section-head">
           <h2>1. 5 分鐘快速上手</h2>
-          <span>第一次開啟 Riskora 工作台前先看這裡</span>
+          <span>第一次開啟 SpecGuard 工作台前先看這裡</span>
         </div>
 
         <article class="doc-card">
@@ -537,7 +537,7 @@
             <div class="mini-box">
               <strong>啟動與上方工具列</strong>
               <ul class="steps-ol">
-                <li>雙擊 <code>Riskora.exe</code> 啟動。</li>
+                <li>雙擊 <code>SpecGuard.exe</code> 啟動。</li>
                 <li>中央膠囊按鈕切換兩大主畫面：<strong>「資料庫檢索」</strong>與<strong>「BOM 核對與摘要」</strong>。</li>
                 <li>右上角顯示資料庫連線狀態（正常綠燈顯示 <code>Rev T / 119 筆</code>）；右側兩顆圖示依序為<strong>「重新載入資料庫 (↻)」</strong>與<strong>「深色／淺色切換」</strong>。</li>
               </ul>
@@ -550,9 +550,9 @@
               <tr><th>檔案 / 資料夾</th><th>用途與注意事項</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>Riskora.exe</code></td><td>主程式執行檔，雙擊啟動。</td></tr>
+              <tr><td><code>SpecGuard.exe</code></td><td>主程式執行檔，雙擊啟動。</td></tr>
               <tr><td><code>Checklist\CE Design Review Checklist -Material Application_T.xlsx</code></td><td><strong>可編輯的單一真相來源（SSOT）資料庫</strong>。更新並存檔關閉後，點工作台右上角 <code>↻</code> 即可即時同步。</td></tr>
-              <tr><td><code>CE_Checklist_Workbench_使用說明書.html</code></td><td>本互動式說明書（可用瀏覽器開啟搜尋或列印成 PDF）。</td></tr>
+              <tr><td><code>SpecGuard_使用說明書.html</code></td><td>本互動式說明書（可用瀏覽器開啟搜尋或列印成 PDF）。</td></tr>
               <tr><td><code>exports\</code></td><td>匯出報告時的預設輸出目錄（首次匯出自動建立）。</td></tr>
               <tr><td><code>_internal\</code></td><td>程式執行環境、靜態介面與內建離線備援 <code>data\checklist.json</code>，<strong>請勿手動修改</strong>。</td></tr>
             </tbody>
@@ -572,7 +572,7 @@
 
         <article class="doc-card">
           <div class="flow-wrap">
-            <svg class="flow-svg" viewBox="0 0 880 250" role="img" aria-label="Riskora 標準審查流程圖">
+            <svg class="flow-svg" viewBox="0 0 880 250" role="img" aria-label="SpecGuard 標準審查流程圖">
               <defs>
                 <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                   <path d="M 0 1 L 10 5 L 0 9 z" class="flow-arrow"/>
@@ -787,7 +787,7 @@
         <article class="doc-card">
           <details class="faq-item">
             <summary>雙擊 .exe 沒有出現視窗，或出現缺少 WebView2 訊息？</summary>
-            <p>程式內建自動退回機制：若無法啟動 WebView2 桌面視窗，會自動改用系統預設瀏覽器開啟。請確認防毒軟體未誤攔截 <code>Riskora.exe</code>，且已將壓縮包完整解壓縮（不要直接在壓縮檔內雙擊執行）。</p>
+            <p>程式內建自動退回機制：若無法啟動 WebView2 桌面視窗，會自動改用系統預設瀏覽器開啟。請確認防毒軟體未誤攔截 <code>SpecGuard.exe</code>，且已將壓縮包完整解壓縮（不要直接在壓縮檔內雙擊執行）。</p>
           </details>
           <details class="faq-item">
             <summary>右上角出現黃色提醒「Excel 無法開啟，已降級載入離線快取」？</summary>
@@ -845,7 +845,7 @@
               <tr><th>路徑</th><th>用途</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>%LOCALAPPDATA%\CE_Checklist_Workbench\tmp_uploads\</code></td><td>拖放上傳之 BOM / Test Plan 臨時副本（程式正常關閉與下次啟動時自動清理）。</td></tr>
+              <tr><td><code>%LOCALAPPDATA%\SpecGuard\tmp_uploads\</code></td><td>拖放上傳之 BOM / Test Plan 臨時副本（程式正常關閉與下次啟動時自動清理）。</td></tr>
               <tr><td><code>&lt;執行檔目錄&gt;\exports\</code></td><td>匯出報告預設儲存資料夾（瀏覽器下載模式下依瀏覽器設定位置儲存）。</td></tr>
               <tr><td><code>&lt;執行檔目錄&gt;\Checklist\</code></td><td>放置正式版 SSOT Excel <code>CE Design Review Checklist -Material Application_T.xlsx</code>。</td></tr>
             </tbody>

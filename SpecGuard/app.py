@@ -48,7 +48,7 @@ if IS_FROZEN:
     PROJECT_ROOT = _APP_DIR
     WEB_DIR = _BUNDLE_DIR / "web"
     ASSETS_DIR = _BUNDLE_DIR / "assets"
-    _LOCAL_DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")) / "CE_Checklist_Workbench"
+    _LOCAL_DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")) / "SpecGuard"
     TMP_UPLOADS_DIR = _LOCAL_DATA_DIR / "tmp_uploads"
     EXPORTS_DIR = _APP_DIR / "exports"
     PROTECTED_SSOT_XLSX = (_APP_DIR / "Checklist" / "CE Design Review Checklist -Material Application_T.xlsx").resolve()
@@ -75,15 +75,15 @@ bottle.BaseRequest.MEMFILE_MAX = 64 * 1024 * 1024
 
 def _import_core():
     try:
-        from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo
-        from CE_Checklist_Workbench.core.bom_parser import (
+        from SpecGuard.core.checklist_repo import ChecklistRepo
+        from SpecGuard.core.bom_parser import (
             UnsupportedWorkbookError,
             extract_row_thumbnail,
             index_sheet_images,
             parse_workbook,
         )
-        from CE_Checklist_Workbench.core.risk_matcher import analyze_project
-        from CE_Checklist_Workbench.core.report_exporter import (
+        from SpecGuard.core.risk_matcher import analyze_project
+        from SpecGuard.core.report_exporter import (
             build_summary_text,
             default_export_path,
             export_csv,
@@ -1038,7 +1038,7 @@ def _run_batch_cli(args: argparse.Namespace) -> int:
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Riskora 互動式風險示警工作台")
+    parser = argparse.ArgumentParser(description="SpecGuard 互動式風險示警工作台")
     parser.add_argument("--port", type=int, default=0, help="HTTP 伺服器連接埠（預設自動分配可用連接埠）")
     parser.add_argument("--headless", action="store_true", help="僅啟動本機 HTTP 伺服器（不開啟視窗或瀏覽器）")
     parser.add_argument("--browser", action="store_true", help="啟動後使用系統預設瀏覽器開啟工作台")
@@ -1093,7 +1093,7 @@ def main(argv: list[str] | None = None) -> int:
             width, height, min_size = _initial_window_size()
             bridge_api = DesktopBridgeApi()
             window = webview.create_window(
-                title="Riskora — 資料庫檢索與 BOM 風險核對",
+                title="SpecGuard — 資料庫檢索與 BOM 風險核對",
                 url=url,
                 width=max(width, 1320),
                 height=max(height, 840),

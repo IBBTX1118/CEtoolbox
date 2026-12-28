@@ -6,9 +6,9 @@ Reads strictly read-only from the original `.xlsm` backup:
 Outputs:
   - Checklist/CE Design Review Checklist -Material Application_T.xlsx
       Sheets: Checklist_DB (Excel Table SSOT), 參考圖示, 使用說明, 履歷
-  - CE_Checklist_Workbench/data/checklist.json (schema v2.3, backward-compatible keys)
-  - CE_Checklist_Workbench/assets/img_1_2_pogo_deflection.png
-  - CE_Checklist_Workbench/assets/img_1_11_ni_release.png
+  - SpecGuard/data/checklist.json (schema v2.3, backward-compatible keys)
+  - SpecGuard/assets/img_1_2_pogo_deflection.png
+  - SpecGuard/assets/img_1_11_ni_release.png
 """
 
 from __future__ import annotations

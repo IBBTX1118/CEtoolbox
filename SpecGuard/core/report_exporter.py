@@ -72,7 +72,7 @@ def validate_export_path(out_path: str | Path) -> Path:
 
 
 def default_export_path(project_name: str, fmt: str) -> Path:
-    """Build a safe default export path under CE_Checklist_Workbench/exports/."""
+    """Build a safe default export path under SpecGuard/exports/."""
     DEFAULT_EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
     ext = fmt.lower().lstrip(".")
     if ext not in ("html", "xlsx", "csv", "json"):

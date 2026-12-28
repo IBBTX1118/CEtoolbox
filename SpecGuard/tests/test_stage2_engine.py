@@ -160,7 +160,7 @@ class Test1ChecklistRepoAndSearch(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo
+        from SpecGuard.core.checklist_repo import ChecklistRepo
 
         cls.ChecklistRepo = ChecklistRepo
         cls._tmp_dir = tempfile.TemporaryDirectory(prefix="ce_stage2_repo_")
@@ -293,9 +293,9 @@ class Test2EndToEndWorkbooksAndMatching(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        from CE_Checklist_Workbench.core.bom_parser import UnsupportedWorkbookError, parse_workbook
-        from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo, DEFAULT_SSOT_XLSX
-        from CE_Checklist_Workbench.core.risk_matcher import analyze_project
+        from SpecGuard.core.bom_parser import UnsupportedWorkbookError, parse_workbook
+        from SpecGuard.core.checklist_repo import ChecklistRepo, DEFAULT_SSOT_XLSX
+        from SpecGuard.core.risk_matcher import analyze_project
 
         cls.UnsupportedWorkbookError = UnsupportedWorkbookError
         cls.parse_workbook = staticmethod(parse_workbook)
@@ -558,14 +558,14 @@ class Test3ReportExportAndWriteGuard(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo, DEFAULT_SSOT_XLSX
-        from CE_Checklist_Workbench.core.report_exporter import (
+        from SpecGuard.core.checklist_repo import ChecklistRepo, DEFAULT_SSOT_XLSX
+        from SpecGuard.core.report_exporter import (
             export_csv,
             export_html,
             export_xlsx,
             validate_export_path,
         )
-        from CE_Checklist_Workbench.core.risk_matcher import analyze_project
+        from SpecGuard.core.risk_matcher import analyze_project
 
         cls.validate_export_path = staticmethod(validate_export_path)
         cls.export_html = staticmethod(export_html)

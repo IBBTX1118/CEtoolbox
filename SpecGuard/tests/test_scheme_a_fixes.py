@@ -18,21 +18,21 @@ from xml.etree import ElementTree as ET
 import openpyxl
 from openpyxl.utils.exceptions import InvalidFileException
 
-from CE_Checklist_Workbench import app as wb_app
-from CE_Checklist_Workbench.core.bom_parser import parse_workbook
-from CE_Checklist_Workbench.core.checklist_repo import (
+from SpecGuard import app as wb_app
+from SpecGuard.core.bom_parser import parse_workbook
+from SpecGuard.core.checklist_repo import (
     DEFAULT_ASSETS_DIR,
     DEFAULT_JSON_PATH,
     DEFAULT_SSOT_XLSX,
     ChecklistRepo,
 )
-from CE_Checklist_Workbench.core.report_exporter import (
+from SpecGuard.core.report_exporter import (
     _build_part_centric_list,
     _safe_spreadsheet_cell,
     export_xlsx,
     validate_export_path,
 )
-from CE_Checklist_Workbench.core.risk_matcher import _join_test_plan, analyze_project
+from SpecGuard.core.risk_matcher import _join_test_plan, analyze_project
 
 WORKBENCH_DIR = Path(__file__).resolve().parents[1]
 HDT806_BOM = WORKBENCH_DIR / "workbook" / "HDT806_ME_BOM_V17_20261222-1.xlsx"

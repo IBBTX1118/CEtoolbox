@@ -5,7 +5,7 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $project = $PSScriptRoot
-$product = 'Riskora'
+$product = 'SpecGuard'
 $version = (Get-Content -LiteralPath (Join-Path $project 'VERSION') -Raw).Trim()
 if ($version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'VERSION must be major.minor.patch.' }
 foreach ($part in $version.Split('.')) {
@@ -55,7 +55,7 @@ $pyInstallerArgs = @(
     '--add-data', ((Join-Path $project 'web\app.js') + ';web'),
     '--add-data', ((Join-Path $project 'web\style.css') + ';web'),
     '--add-data', ((Join-Path $project 'web\app_icon.ico') + ';web'),
-    '--add-data', ((Join-Path $project 'web\riskora.svg') + ';web'),
+    '--add-data', ((Join-Path $project 'web\specguard.svg') + ';web'),
     '--add-data', ((Join-Path $project 'assets\img_1_2_pogo_deflection.png') + ';assets'),
     '--add-data', ((Join-Path $project 'assets\img_1_11_ni_release.png') + ';assets'),
     '--add-data', ((Join-Path $project 'data\checklist.json') + ';data')
@@ -72,15 +72,15 @@ finally {
 }
 
 $app = Join-Path $release $product
-if (-not (Test-Path -LiteralPath (Join-Path $app 'Riskora.exe') -PathType Leaf)) {
-    throw "Packaged Riskora.exe was not found in $app."
+if (-not (Test-Path -LiteralPath (Join-Path $app 'SpecGuard.exe') -PathType Leaf)) {
+    throw "Packaged SpecGuard.exe was not found in $app."
 }
 
 $appChecklist = Join-Path $app 'Checklist'
 New-Item -ItemType Directory -Path $appChecklist | Out-Null
 Copy-Item -LiteralPath $dbFile -Destination $appChecklist
 
-foreach ($file in @('VERSION', 'CHANGELOG.md', 'CE_Checklist_Workbench_使用說明書.html', 'README_使用說明.txt')) {
+foreach ($file in @('VERSION', 'CHANGELOG.md', 'SpecGuard_使用說明書.html', 'README_使用說明.txt')) {
     Copy-Item -LiteralPath (Join-Path $project $file) -Destination $app
 }
 $archive = Join-Path $release "$buildId.zip"

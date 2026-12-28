@@ -17,15 +17,15 @@ import openpyxl
 from PIL import Image
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-WORKBENCH_DIR = REPO_ROOT / "CE_Checklist_Workbench"
+WORKBENCH_DIR = REPO_ROOT / "SpecGuard"
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from CE_Checklist_Workbench.app import WorkbenchState, _prepare_export_results, start_http_server
-from CE_Checklist_Workbench.core.bom_parser import extract_row_thumbnail, index_sheet_images, parse_workbook
-from CE_Checklist_Workbench.core.checklist_repo import ChecklistRepo, DEFAULT_SSOT_XLSX
-from CE_Checklist_Workbench.core.report_exporter import build_summary_text, export_html, export_xlsx
-from CE_Checklist_Workbench.core.risk_matcher import analyze_project
+from SpecGuard.app import WorkbenchState, _prepare_export_results, start_http_server
+from SpecGuard.core.bom_parser import extract_row_thumbnail, index_sheet_images, parse_workbook
+from SpecGuard.core.checklist_repo import ChecklistRepo, DEFAULT_SSOT_XLSX
+from SpecGuard.core.report_exporter import build_summary_text, export_html, export_xlsx
+from SpecGuard.core.risk_matcher import analyze_project
 
 WORKBOOKS_DIR = REPO_ROOT / "Partvera" / "workbooks"
 EMC727_BOM = WORKBOOKS_DIR / "EMC727_Sabrina_Base_on_Bose_ID_ME_BOM_20260812_VER.xlsx"

@@ -1,4 +1,4 @@
-"""Core backend engine exports for CE Checklist Workbench."""
+"""Core backend engine exports for SpecGuard."""
 
 from .bom_parser import UnsupportedWorkbookError, parse_workbook
 from .checklist_repo import (
