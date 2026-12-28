@@ -84,7 +84,9 @@ _CABLE_CONN_RE = re.compile(
     re.I,
 )
 _NON_CONN_GUARD_RE = re.compile(
-    r"(?:sponge|foam|\beva\b|海綿|海棉|泡棉|\bfpc\b|軟板|软板|保護膜|protective)",
+    r"(?:sponge|foam|\beva\b|海綿|海棉|泡棉|\bfpc\b|軟板|软板|保護膜|protective|"
+    r"dust\s*plug|dust\s*cover|port\s*plug|port\s*cover|rubber\s*plug|silicone\s*plug|"
+    r"\b(?:dust|port|rubber|silicone|protective)\s*cap\b|防塵塞|防水塞|保護蓋|膠塞)",
     re.I,
 )
 _SILVER_PLATING_RE = re.compile(
@@ -250,11 +252,21 @@ def _detect_part_categories(part: dict[str, Any]) -> set[str]:
         cats.add("皮革編織品")
     if _PKG_RE.search(ptype) or _PKG_RE.search(name):
         cats.add("包裝")
+    is_silicone_plug_like = bool(
+        re.search(r"(?:silicone|silicon|lsr|rubber|矽膠|硅胶|橡膠|橡胶)", mat)
+        and not re.search(r"(?:cable|wire\b|cord\b|connector|receptacle|dongle|audio\s*jack|線材|线材|連接器|连接器|傳輸線|充電線)", name)
+    )
+    is_non_conn = bool(_NON_CONN_GUARD_RE.search(name))
+    if is_non_conn and re.search(r"\b(?:connector|receptacle)\b", name) and not re.search(
+        r"(?:sponge|foam|\beva\b|海綿|海棉|泡棉|\bfpc\b|軟板|软板|保護膜)", name
+    ):
+        is_non_conn = False
     if _CABLE_CONN_RE.search(ptype) or (
         _CABLE_CONN_RE.search(name)
         and not is_explicit_plastic
         and not is_aux
-        and not _NON_CONN_GUARD_RE.search(name)
+        and not is_non_conn
+        and not is_silicone_plug_like
     ):
         cats.add("線材接頭")
     if "switch" in ptype or (_SWITCH_RE.search(name) and not is_explicit_plastic and not is_aux):
@@ -382,15 +394,22 @@ def _match_part_to_item(
     """Return (matched, score, specific_dims, reasons) for a single part vs checklist item."""
     sn = item["sn"]
     cat = item["category_name"]
-    if cat not in part_cats:
-        return False, 0, 0, []
-
     name = _norm(part.get("part_name", ""))
     mat = _norm(part.get("material_spec", ""))
     fin = _strip_finish_template_labels(part.get("finish_process", ""))
     color = _norm(part.get("color", ""))
     ptype = _norm(part.get("part_type", ""))
     blob = f"{name} {mat} {fin} {color} {ptype}"
+
+    if (
+        sn == "5-11"
+        and "金屬" in part_cats
+        and re.search(r"(?:pogo|charg.*(?:pin|port|contact))", blob)
+        and not re.search(r"(?:cover|bezel|trim|ring|裝飾|飾環|保護蓋)", name)
+    ):
+        return True, 3, 2, ["帶電汗液電解腐蝕與枝晶微短路 (ECM) 風險"]
+    if cat not in part_cats:
+        return False, 0, 0, []
 
     reasons: list[str] = []
     dims = 0
@@ -479,7 +498,7 @@ def _match_part_to_item(
             return False, 0, 0, []
         # Rev T P0 Metal entries (1-29..1-32): SUS301/304/316 & low-carbon steel electroplated Ni
         is_stainless = bool(re.search(r"(?:sus\s*30[14]|sus\s*316|stainless|不鏽鋼|不锈钢)", mat))
-        is_low_carbon_steel = bool(re.search(r"(?:低碳鋼|low[\s-]*carbon|spcc|spcd|secc|\bse\b|q235|\bsteel\b|鐵|鉄)", mat)) and not is_stainless and not re.search(r"(?:高碳鋼|琴鋼線|swp|scm)", mat)
+        is_low_carbon_steel = bool(re.search(r"(?:低碳鋼|low[\s-]*carbon|spcc|spcd|secc|secd|sece|q235|\bsteel\b|鐵|鉄)", mat)) and not is_stainless and not re.search(r"(?:高碳鋼|琴鋼線|swp|scm)", mat)
         is_ni_plated = bool(re.search(r"(?:電鍍鎳|電鍍\s*ni|鍍鎳|镀镍|nickel|ni[\s-]*plat|\bni\b)", fin))
         is_headband_metal = bool(re.search(r"(?:headband|slider|arm\s*clip|armclip|yoke|fork|clip|頭帶|頭梁|滑軌)", name))
         is_cosmetic_metal = part.get("cosmetic_part") == "Y" or is_headband_metal or bool(re.search(r"(?:deco|cover|trim|ring|plate|band)", name))
@@ -695,7 +714,7 @@ def _match_part_to_item(
                 return True, 2, 2, ["含 PCR/回收料之老化與耐環境應力開裂檢核"]
             return False, 0, 0, []
         if sn == "2-34":
-            if re.search(r"(?:eartip|ear\s*tip|earfin|ear\s*pad|earpad|cushion|headband\s*inner|headband\s*pad|headband|耳塞|耳帽|耳墊|頭墊)", name) and is_silicone_nbr:
+            if re.search(r"(?:eartip|ear\s*tip|earfin|ear\s*pad|earpad|cushion|headband|耳塞|耳帽|耳墊|頭墊)", name) and is_silicone_nbr:
                 return True, 3, 3, ["親膚矽膠耳塞/耳墊生物相容性 (ISO 10993-10/-23)"]
             if is_silicone_nbr and part.get("cosmetic_part") == "Y":
                 return True, 2, 2, ["外觀親膚矽膠生物相容性評估 (ISO 10993-10/-23)"]

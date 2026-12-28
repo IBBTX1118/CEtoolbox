@@ -22,7 +22,19 @@ import wsgiref.simple_server
 import bottle
 
 
-APP_VERSION = Path(__file__).with_name("VERSION").read_text(encoding="utf-8-sig").strip()
+def _read_app_version() -> str:
+    candidates = [Path(__file__).with_name("VERSION")]
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidates.insert(0, Path(meipass) / "VERSION")
+    for p in candidates:
+        if p.is_file():
+            return p.read_text(encoding="utf-8-sig").strip()
+    return "0.0.0"
+
+
+APP_VERSION = _read_app_version()
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 if IS_FROZEN:
     # --windowed PyInstaller builds may set stdout/stderr to None on Windows
@@ -240,36 +252,6 @@ def _health_payload(repo) -> dict:
         "source_file": src_file,
         "warning": getattr(repo, "warning", None),
     }
-
-
-def _resolve_analyze_inputs(
-    primary_path: str | None,
-    test_plan_path: str | None,
-    parse_workbook_fn,
-) -> tuple[str | None, str | None]:
-    """Resolve primary/secondary input files, supporting Test-Plan-only runs seamlessly."""
-    if primary_path and test_plan_path:
-        return primary_path, test_plan_path
-    if not primary_path and test_plan_path:
-        return None, test_plan_path
-    if not primary_path:
-        return None, None
-
-    parsed = parse_workbook_fn(primary_path)
-    kind = ""
-    if isinstance(parsed, dict):
-        kind = str(parsed.get("workbook_type") or parsed.get("file_type") or parsed.get("kind") or "").lower()
-    else:
-        kind = str(
-            getattr(parsed, "workbook_type", None)
-            or getattr(parsed, "file_type", None)
-            or getattr(parsed, "kind", None)
-            or ""
-        ).lower()
-
-    if "test_plan" in kind or "testplan" in kind or kind == "rel_test_plan":
-        return None, primary_path
-    return primary_path, None
 
 
 def _run_analysis(
@@ -568,7 +550,9 @@ def create_app(state: WorkbenchState | None = None) -> bottle.Bottle:
 
     @app.get("/web/<filename:path>")
     def web_static(filename: str):
-        return bottle.static_file(filename, root=str(WEB_DIR))
+        resp = bottle.static_file(filename, root=str(WEB_DIR))
+        resp.set_header("Cache-Control", "no-store")
+        return resp
 
     @app.get("/assets/<filename:path>")
     def assets_static(filename: str):
@@ -683,12 +667,13 @@ def create_app(state: WorkbenchState | None = None) -> bottle.Bottle:
                 analyze_project_fn=wb_state.analyze_project,
             )
 
+            is_bom_analysis = bool(bom_path and (result.get("project_summary") or {}).get("bom_file"))
             analysis_id = wb_state.cache_analysis(
                 result,
-                bom_source_path=bom_path if bom_path else None,
-                temp_dir=temp_dir if (temp_dir and bom_path and str(bom_path).startswith(str(temp_dir))) else None,
+                bom_source_path=bom_path if is_bom_analysis else None,
+                temp_dir=temp_dir if (temp_dir and is_bom_analysis and str(bom_path).startswith(str(temp_dir))) else None,
             )
-            if temp_dir and bom_path and str(bom_path).startswith(str(temp_dir)):
+            if temp_dir and is_bom_analysis and str(bom_path).startswith(str(temp_dir)):
                 kept_temp_dir = True
             response_payload = dict(result)
             response_payload["analysis_id"] = analysis_id
@@ -1037,12 +1022,17 @@ def _run_batch_cli(args: argparse.Namespace) -> int:
         print(f"[錯誤] 寫入輸出檔案失敗：{exc}", file=sys.stderr)
         return 1
 
+    repo_warning = getattr(state.repo, "warning", None) or ""
+    if repo_warning:
+        print(f"[警告] {repo_warning}", file=sys.stderr)
     output_summary = {
         "status": "ok",
         "project_summary": result.get("project_summary", {}),
         "risk_count": len(result.get("risks") or []),
         "outputs": written,
     }
+    if repo_warning:
+        output_summary["warning"] = repo_warning
     print(json.dumps(output_summary, ensure_ascii=False, indent=2))
     return 0
 

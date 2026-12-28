@@ -68,6 +68,7 @@
   async function loadHealth() {
     try {
       const res = await fetch("/api/health");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       $("app-version").textContent = data.version ? "v" + data.version : "";
       const chip = $("db-status-chip");
@@ -85,6 +86,7 @@
         $("fallback-banner").hidden = true;
       }
     } catch (err) {
+      $("db-status-chip").classList.add("warn");
       $("db-status-text").textContent = "連線異常";
     }
   }
@@ -442,6 +444,12 @@
   async function runAudit() {
     const errEl = $("bom-error");
     errEl.hidden = true;
+    const expMsg = $("exp-path-msg");
+    if (expMsg) {
+      expMsg.hidden = true;
+      expMsg.textContent = "";
+      expMsg.className = "path-msg";
+    }
     const usePath = $("bom-use-path").checked;
     const projectName = $("bom-proj-name").value.trim();
 
@@ -881,7 +889,7 @@
     });
     return {
       analysis_id: state.analysis?.analysis_id || "",
-      project_name: $("bom-proj-name").value.trim() || state.analysis?.project_summary?.project_name || "CE_Risk_Report",
+      project_name: state.analysis?.project_summary?.project_name || $("bom-proj-name").value.trim() || "CE_Risk_Report",
       selected_sns: Array.from(state.highlightedSns),
       ce_action_notes: state.ceNotes,
       owner_roles_map: state.ownerMap,
@@ -987,6 +995,11 @@
         state.facets = {};
         await loadHealth();
         await fetchChecklist();
+        if (state.activeCategory && Array.isArray(state.facets.categories) && !state.facets.categories.includes(state.activeCategory)) {
+          state.activeCategory = "";
+          syncCategories();
+          await fetchChecklist();
+        }
         if (data.source === "json_fallback") {
           toast(data.warning || "Excel 無法讀取，已降級載入離線快取", "err");
         } else if (data.warning) {
@@ -1069,7 +1082,10 @@
     });
 
     $("btn-run-audit").addEventListener("click", runAudit);
-    $("btn-return-audit").addEventListener("click", showAuditResults);
+    $("btn-return-audit").addEventListener("click", () => {
+      $("bom-proj-name").value = state.analysis?.project_summary?.project_name || "";
+      showAuditResults();
+    });
     $("btn-expand-import").addEventListener("click", () => {
       $("bom-workspace").hidden = true;
       $("bom-error").hidden = true;

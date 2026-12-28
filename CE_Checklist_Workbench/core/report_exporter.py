@@ -760,6 +760,7 @@ def render_html_bytes(
   <section class="kpi-row">
     <div class="kpi-card is-rose"><div class="kpi-label">高風險 Checklist (High)</div><div class="kpi-value">{summary.get('high_risk_count', 0)}</div><div class="kpi-sub">共命中 {summary.get('matched_checklist_count', 0)} 條目</div></div>
     <div class="kpi-card is-amber"><div class="kpi-label">中風險 Checklist (Medium)</div><div class="kpi-value">{summary.get('medium_risk_count', 0)}</div><div class="kpi-sub">通用類別管控條目</div></div>
+    <div class="kpi-card"><div class="kpi-label">參考檢核 (Info)</div><div class="kpi-value">{summary.get('info_risk_count', 0)}</div><div class="kpi-sub">低風險 / 提醒條目</div></div>
     <div class="kpi-card is-purple"><div class="kpi-label">測試覆蓋缺口條目</div><div class="kpi-value">{summary.get('test_gap_count', 0)}</div><div class="kpi-sub">未列於 Test Plan：{summary.get('join_unlisted_parts', 0)} 料件</div></div>
     <div class="kpi-card is-teal"><div class="kpi-label">評估料件數 (去重 / 總列)</div><div class="kpi-value">{summary.get('unique_parts_evaluated', 0)}</div><div class="kpi-sub">原始列數：{summary.get('total_parts', 0)} ｜ 待CE確認：{summary.get('pending_ce_risk_count', 0)}</div></div>
   </section>
@@ -903,6 +904,7 @@ def export_xlsx(
         ("命中 Checklist 條目總數", summary.get("matched_checklist_count", 0)),
         ("高風險條目數 (High)", summary.get("high_risk_count", 0)),
         ("中風險條目數 (Medium)", summary.get("medium_risk_count", 0)),
+        ("參考檢核條目數 (Info)", summary.get("info_risk_count", 0)),
         ("具測試覆蓋缺口條目數", summary.get("test_gap_count", 0)),
         ("待 CE 確認條目數", summary.get("pending_ce_risk_count", 0)),
     ]

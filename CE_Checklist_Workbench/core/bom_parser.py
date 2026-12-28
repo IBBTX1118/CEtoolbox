@@ -868,7 +868,8 @@ def parse_workbook(path: str | Path, sheet_names: list[str] | None = None) -> di
 
             is_test_plan_sheet = len(test_cols) >= 3
             if is_test_plan_sheet:
-                detected_kind = "test_plan"
+                if detected_kind is None:
+                    detected_kind = "test_plan"
                 for _, tname in test_cols:
                     if tname not in seen_test_cols:
                         seen_test_cols.add(tname)
