@@ -411,6 +411,26 @@
     if (!excl || excl.size === 0) return parts;
     return parts.filter((mp) => !excl.has(mp.part_key || `${mp.sheet}::${mp.row}`));
   }
+  function isRiskActive(r) {
+    const excl = state.excludedMap[r.sn];
+    if (excl && excl.size > 0 && activePartsOf(r).length === 0) return false;
+    return true;
+  }
+  function activeGapTests(r) {
+    const excl = state.excludedMap[r.sn];
+    if (!excl || excl.size === 0) return r.missing_tests || [];
+    const seen = new Set();
+    const out = [];
+    activePartsOf(r).forEach((mp) => {
+      (mp.missing_tests || []).forEach((t) => {
+        if (!seen.has(t)) {
+          seen.add(t);
+          out.push(t);
+        }
+      });
+    });
+    return out;
+  }
 
   function showAuditResults() {
     $("bom-import-card").hidden = true;
@@ -513,8 +533,8 @@
     return risks.filter((r) => {
       const lvl = effectiveRiskLevel(r);
       if (state.auditLevel !== "ALL" && lvl !== state.auditLevel) return false;
-      if (gapOnly && !(r.missing_tests || []).length) return false;
-      if (hlOnly && !state.highlightedSns.has(r.sn)) return false;
+      if (gapOnly && !activeGapTests(r).length) return false;
+      if (hlOnly && !(state.highlightedSns.has(r.sn) && isRiskActive(r))) return false;
       if (q) {
         const blob = [
           r.sn,
@@ -533,17 +553,13 @@
   }
 
   function syncKpiStrip() {
-    const risks = state.analysis?.risks || [];
+    const risks = (state.analysis?.risks || []).filter(isRiskActive);
     let highCnt = 0;
     let gapCnt = 0;
     let pendingCnt = 0;
     risks.forEach((r) => {
       if (effectiveRiskLevel(r) === "High") highCnt += 1;
-      const aps = activePartsOf(r);
-      const hasGap = aps.some((mp) => (mp.missing_tests || []).length > 0);
-      if (hasGap || (aps.length === (r.matched_parts || []).length && (r.missing_tests || []).length > 0)) {
-        gapCnt += 1;
-      }
+      if (activeGapTests(r).length > 0) gapCnt += 1;
       if (r.is_pending_ce) pendingCnt += 1;
     });
     $("kpi-risks").textContent = String(risks.length);
@@ -588,7 +604,7 @@
         const activeParts = activePartsOf(r);
         const totalParts = (r.matched_parts || []).length;
         const exclSet = state.excludedMap[r.sn] || new Set();
-        const gapCnt = (r.missing_tests || []).length;
+        const gapCnt = activeGapTests(r).length;
 
         const rdBtns = ALL_RD_ROLES.map(
           (role) =>
@@ -803,7 +819,7 @@
   }
 
   function renderSummaryRail() {
-    const risks = (state.analysis?.risks || []).filter((r) => state.highlightedSns.has(r.sn));
+    const risks = (state.analysis?.risks || []).filter((r) => state.highlightedSns.has(r.sn) && isRiskActive(r));
     const badge = $("badge-bom-hl");
     badge.textContent = String(risks.length);
     badge.hidden = risks.length === 0;

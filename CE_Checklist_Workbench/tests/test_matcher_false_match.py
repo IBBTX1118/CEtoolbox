@@ -160,6 +160,7 @@ class TestCalibrationRules(unittest.TestCase):
     def test_unlisted_part_not_masked_by_project_list_when_per_part_matrix_exists(self) -> None:
         bom = [dict(part_name="Zeta Bracket", normalized_pns=["ZZZ"], drawing_no="")]
         tp = dict(
+            kind="test_plan",
             parts=[dict(normalized_pns=["AAA"], part_name="Other", drawing_no="", planned_tests=["鹽霧測試"])],
             project_planned_tests=["鹽霧測試", "氫脆測試"],
             has_per_part_marks=True,

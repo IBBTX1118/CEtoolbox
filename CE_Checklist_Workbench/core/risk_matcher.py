@@ -695,7 +695,7 @@ def _match_part_to_item(
                 return True, 2, 2, ["含 PCR/回收料之老化與耐環境應力開裂檢核"]
             return False, 0, 0, []
         if sn == "2-34":
-            if re.search(r"(?:eartip|ear\s*tip|earfin|ear\s*pad|earpad|cushion|耳塞|耳帽|耳墊|頭墊)", name) and is_silicone_nbr:
+            if re.search(r"(?:eartip|ear\s*tip|earfin|ear\s*pad|earpad|cushion|headband\s*inner|headband\s*pad|headband|耳塞|耳帽|耳墊|頭墊)", name) and is_silicone_nbr:
                 return True, 3, 3, ["親膚矽膠耳塞/耳墊生物相容性 (ISO 10993-10/-23)"]
             if is_silicone_nbr and part.get("cosmetic_part") == "Y":
                 return True, 2, 2, ["外觀親膚矽膠生物相容性評估 (ISO 10993-10/-23)"]
@@ -914,6 +914,10 @@ def _join_test_plan(
             0,
             [],
             {idx: ("no_test_plan", []) for idx in range(len(bom_parts))},
+        )
+    if test_plan_data.get("kind") != "test_plan":
+        raise ValueError(
+            f"test_plan_data 類型錯誤：預期 'test_plan'，實際為 {test_plan_data.get('kind')!r}。"
         )
 
     tp_parts = test_plan_data.get("parts", [])

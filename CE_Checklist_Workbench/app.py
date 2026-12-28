@@ -39,6 +39,8 @@ if IS_FROZEN:
     _LOCAL_DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")) / "CE_Checklist_Workbench"
     TMP_UPLOADS_DIR = _LOCAL_DATA_DIR / "tmp_uploads"
     EXPORTS_DIR = _APP_DIR / "exports"
+    PROTECTED_SSOT_XLSX = (_APP_DIR / "Checklist" / "CE Design Review Checklist -Material Application_T.xlsx").resolve()
+    PROTECTED_CHECKLIST_JSON = (_BUNDLE_DIR / "data" / "checklist.json").resolve()
 else:
     WORKBENCH_DIR = Path(__file__).resolve().parent
     PROJECT_ROOT = WORKBENCH_DIR.parent
@@ -46,6 +48,8 @@ else:
     ASSETS_DIR = WORKBENCH_DIR / "assets"
     TMP_UPLOADS_DIR = WORKBENCH_DIR / "data" / "tmp_uploads"
     EXPORTS_DIR = WORKBENCH_DIR / "exports"
+    PROTECTED_SSOT_XLSX = (WORKBENCH_DIR / "Checklist" / "CE Design Review Checklist -Material Application_T.xlsx").resolve()
+    PROTECTED_CHECKLIST_JSON = (WORKBENCH_DIR / "data" / "checklist.json").resolve()
 PARTVERA_WORKBOOKS_DIR = (PROJECT_ROOT / "Partvera" / "workbooks").resolve()
 
 if str(PROJECT_ROOT) not in sys.path:
@@ -117,10 +121,19 @@ def _guard_export_path(target_path: str | Path, validate_export_path_fn=None) ->
     if not raw:
         raise ValueError("匯出路徑不可為空。")
     resolved = Path(raw).expanduser().resolve()
-    if resolved == PARTVERA_WORKBOOKS_DIR or PARTVERA_WORKBOOKS_DIR in resolved.parents:
-        raise ExportPathForbiddenError(
-            f"禁止寫入唯讀保護目錄 Partvera\\workbooks：{resolved}"
-        )
+
+    def _check_protected(path: Path) -> None:
+        if path == PARTVERA_WORKBOOKS_DIR or PARTVERA_WORKBOOKS_DIR in path.parents:
+            raise ExportPathForbiddenError(
+                f"禁止寫入唯讀保護目錄 Partvera\\workbooks：{path}"
+            )
+        nc = os.path.normcase(str(path))
+        if nc == os.path.normcase(str(PROTECTED_SSOT_XLSX)):
+            raise ExportPathForbiddenError(f"禁止覆寫 SSOT Checklist Excel：{path}")
+        if nc == os.path.normcase(str(PROTECTED_CHECKLIST_JSON)):
+            raise ExportPathForbiddenError(f"禁止覆寫 Checklist 快取檔：{path}")
+
+    _check_protected(resolved)
     if validate_export_path_fn is not None:
         try:
             validated = validate_export_path_fn(resolved)
@@ -133,10 +146,7 @@ def _guard_export_path(target_path: str | Path, validate_export_path_fn=None) ->
             if "workbooks" in msg.lower() or "唯讀" in msg or "禁止" in msg:
                 raise ExportPathForbiddenError(msg) from exc
             raise
-    if resolved == PARTVERA_WORKBOOKS_DIR or PARTVERA_WORKBOOKS_DIR in resolved.parents:
-        raise ExportPathForbiddenError(
-            f"禁止寫入唯讀保護目錄 Partvera\\workbooks：{resolved}"
-        )
+    _check_protected(resolved)
     return resolved
 
 
@@ -318,6 +328,8 @@ def _prepare_export_results(
             sev = str(severity_overrides[sn] or "").strip()
             if sev in ("High", "Medium", "Info"):
                 r["risk_level"] = sev
+                for mp in r.get("matched_parts") or []:
+                    mp["part_risk_level"] = sev
         if excluded_parts_map and isinstance(excluded_parts_map, dict) and sn in excluded_parts_map:
             excluded = {str(k).strip() for k in (excluded_parts_map[sn] or []) if str(k).strip()}
             if excluded:
@@ -807,6 +819,9 @@ def create_app(state: WorkbenchState | None = None) -> bottle.Bottle:
             except ValueError as exc:
                 return _json_response({"error": str(exc)}, status=400)
 
+            if resolved_out.exists() and resolved_out.is_dir():
+                return _json_response({"error": f"匯出路徑不可為資料夾：{resolved_out}"}, status=400)
+
             try:
                 resolved_out.parent.mkdir(parents=True, exist_ok=True)
                 if fmt == "html":
@@ -953,6 +968,12 @@ def _run_batch_cli(args: argparse.Namespace) -> int:
         primary_parsed = state.parse_workbook(primary_path)
         p_kind = str(primary_parsed.get("kind") or "").lower()
         if "test_plan" in p_kind or "testplan" in p_kind:
+            if test_plan_path:
+                print(
+                    "[錯誤] --analyze 已是 Rel. Test Plan 工作簿，不可同時指定 --test-plan。",
+                    file=sys.stderr,
+                )
+                return 1
             bom_data = None
             tp_data = primary_parsed
             tp_in = primary_path

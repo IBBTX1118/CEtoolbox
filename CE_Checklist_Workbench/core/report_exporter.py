@@ -19,7 +19,15 @@ import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from .checklist_repo import CHECKLIST_DIR, DEFAULT_ASSETS_DIR, IS_FROZEN, REPO_ROOT, WORKBENCH_DIR
+from .checklist_repo import (
+    CHECKLIST_DIR,
+    DEFAULT_ASSETS_DIR,
+    DEFAULT_JSON_PATH,
+    DEFAULT_SSOT_XLSX,
+    IS_FROZEN,
+    REPO_ROOT,
+    WORKBENCH_DIR,
+)
 
 if IS_FROZEN:
     _APP_DIR = Path(sys.executable).resolve().parent
@@ -30,6 +38,8 @@ PROTECTED_WORKBOOKS_DIR = (REPO_ROOT / "Partvera" / "workbooks").resolve()
 PROTECTED_ORIGINAL_XLSM = (
     CHECKLIST_DIR / "archive" / "CE Design Review Checklist -Material Application_S.xlsm"
 ).resolve()
+PROTECTED_SSOT_XLSX = DEFAULT_SSOT_XLSX.resolve()
+PROTECTED_CHECKLIST_JSON = DEFAULT_JSON_PATH.resolve()
 
 
 def _is_under_dir(target: Path, protected_dir: Path) -> bool:
@@ -39,15 +49,24 @@ def _is_under_dir(target: Path, protected_dir: Path) -> bool:
 
 
 def validate_export_path(out_path: str | Path) -> Path:
-    """Resolve export path and block any write inside Partvera/workbooks or original .xlsm."""
+    """Resolve export path and block writes to protected workbooks, SSOT Excel, and cache JSON."""
     resolved = Path(out_path).resolve()
     if _is_under_dir(resolved, PROTECTED_WORKBOOKS_DIR):
         raise PermissionError(
             f"禁止寫入唯讀保護目錄 Partvera\\workbooks：{resolved}"
         )
-    if os.path.normcase(str(resolved)) == os.path.normcase(str(PROTECTED_ORIGINAL_XLSM)):
+    resolved_nc = os.path.normcase(str(resolved))
+    if resolved_nc == os.path.normcase(str(PROTECTED_ORIGINAL_XLSM)):
         raise PermissionError(
             f"禁止覆寫原始備份工作簿：{resolved}"
+        )
+    if resolved_nc == os.path.normcase(str(PROTECTED_SSOT_XLSX)):
+        raise PermissionError(
+            f"禁止覆寫 SSOT Checklist Excel：{resolved}"
+        )
+    if resolved_nc == os.path.normcase(str(PROTECTED_CHECKLIST_JSON)):
+        raise PermissionError(
+            f"禁止覆寫 Checklist 快取檔：{resolved}"
         )
     return resolved
 
@@ -65,14 +84,22 @@ def default_export_path(project_name: str, fmt: str) -> Path:
     return DEFAULT_EXPORTS_DIR / f"{safe_name}_{stamp}.{ext}"
 
 
-_FORMULA_DASH_RE = re.compile(r"^-[A-Za-z_][A-Za-z0-9_.]*[\s(|]")
+_FORMULA_TRIGGER_CHARS = ("=", "+", "@", "\t", "\r", "\n")
+_FORMULA_DASH_RE = re.compile(
+    r"^-\s*(?:\(|[A-Za-z_][A-Za-z0-9_.]*[\s(|+\-*/^&!=]|\d+(?:\.\d+)?\s*[+\-*/^(&|=])"
+)
 
 
 def _safe_spreadsheet_cell(val: Any) -> Any:
     """Neutralize spreadsheet formula injection while preserving numbers and normal negative text (e.g. -20°C)."""
     if not isinstance(val, str) or not val:
         return val
-    if val[0] in ("=", "+", "@", "\t", "\r") or _FORMULA_DASH_RE.match(val):
+    stripped = val.lstrip(" \t\r\n")
+    if (
+        val[0] in _FORMULA_TRIGGER_CHARS
+        or (stripped and stripped[0] in ("=", "+", "@"))
+        or _FORMULA_DASH_RE.match(stripped or val)
+    ):
         return "'" + val
     return val
 

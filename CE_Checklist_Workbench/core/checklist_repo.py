@@ -10,8 +10,10 @@ import unicodedata
 import zipfile
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree as ET
 
 import openpyxl
+from openpyxl.utils.exceptions import InvalidFileException
 
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 if IS_FROZEN:
@@ -399,7 +401,7 @@ class ChecklistRepo:
                     self.warning = (self.warning + " " if self.warning else "") + f"Excel 載入成功，但快取寫入失敗：{cache_exc}"
             return self._status_dict()
 
-        except (PermissionError, OSError, zipfile.BadZipFile, KeyError) as exc:
+        except (PermissionError, OSError, zipfile.BadZipFile, KeyError, InvalidFileException, ET.ParseError) as exc:
             if not self.json_path.is_file():
                 raise
             items, wb_version = self._load_from_json()
