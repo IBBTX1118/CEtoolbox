@@ -591,7 +591,9 @@ _BOM_TEMPLATE = "HDT xxx Rel. Part Test Plan.xlsx"
 
 
 def resolve_bom_template(source=None, explicit=None):
-    if explicit and os.path.isfile(explicit):
+    if explicit:
+        if not os.path.isfile(explicit):
+            raise FileNotFoundError(f"找不到指定的公版檔案：{explicit}")
         return explicit
     source_dir = os.path.dirname(source) if source else None
     for directory in dict.fromkeys(filter(None, (source_dir, os.path.join(BASE_PATH, "templates"), BASE_PATH))):
@@ -685,7 +687,7 @@ def bom_to_test_plan_logic(bom_path=None, test_plan_path=None, project_code=None
         if plan.errors:
             raise ValueError(" ".join(plan.errors))
         staging = TemporaryDirectory(prefix=".partvera-", dir=os.path.dirname(os.path.abspath(out_path)))
-        staged_file = os.path.join(staging.name, os.path.basename(out_path))
+        staged_file = os.path.join(staging.name, "plan.xlsx")
         # 零剪貼簿：預先僅針對含圖片欄之來源工作表解析實體圖片
         sheet_row_images = {}
         pic_sheets = {item.source.name for item in plan.rows if "PIC" in item.source.fields}
@@ -1100,7 +1102,7 @@ def split_by_supplier_logic(test_plan_path=None):
                             r_scan = data_start_row + idx
                             cv_str = str(cv).strip() if cv else ""
 
-                            if cv_str == vendor and not _row_hidden(ws_new, r_scan):
+                            if cv_str == vendor and not _row_hidden(ws_new, r_scan, include_text=True):
                                 vendor_rows.add(r_scan)
                                 has_vendor_data = True
                             else:
@@ -1245,8 +1247,7 @@ def generate_test_grouping_logic(test_plan_path=None):
         return
 
     if not target_file:
-        print("\n❌ 找不到指定的 Test Plan 檔案！(請確認檔名含有 'Test Plan' 且非公版)")
-        return
+        raise ValueError("找不到指定的 Test Plan 檔案！(請確認檔名含有 'Test Plan' 且非公版)")
 
     print("\n" + "=" * 60)
     print("💡 提示：正在分析測項分組中。作業期間隨時按下 [ESC] 鍵可強制中斷。")
@@ -1274,8 +1275,7 @@ def generate_test_grouping_logic(test_plan_path=None):
             lambda name: _test_item_sheet_name(name) or "all items" in name.lower(),
         )
         if not template_sheet_name:
-            print(f"❌ 找不到樣板分頁「{preferred}」！")
-            return
+            raise ValueError(f"找不到樣板分頁「{preferred}」！")
         sht_template = wb.sheets[template_sheet_name]
 
         # 2. 定位資料工作表 (多工作表支援)
@@ -1295,8 +1295,7 @@ def generate_test_grouping_logic(test_plan_path=None):
             data_sheets.append(sht)
 
         if not data_sheets:
-            print("❌ 找不到任何有效的資料工作表。")
-            return
+            raise ValueError("找不到任何有效的資料工作表。")
 
         # 3. 讀取樣板的測項列並透過 TestItemMatcher 建立索引
         matcher = _index_test_items(sht_template, max(last_used_row(sht_template, (2, 3, 4)), 300))
@@ -1548,8 +1547,7 @@ def dws_to_test_plan_logic(dws_file_path=None, tp_file_path=None):
                 break
 
         if not template_sheet:
-            report_log("找不到「測試項目列表」分頁，請確認 Test Plan 格式！")
-            return
+            raise ValueError("找不到「測試項目列表」分頁，請確認 Test Plan 格式！")
 
         report_progress(10, 100, prefix="解析 Test Plan 測試項目列表")
         max_r = template_sheet.used_range.last_cell.row

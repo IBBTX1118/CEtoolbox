@@ -419,17 +419,18 @@ function setFile(field, path) {
     field.insights.title = path;
   }
   updateFileDisplay(field);
-  if (field.id === 'bom_path' && path && !byId('pcode').value.trim()) {
-    const match = /^[a-z0-9]{3,12}/i.exec(basename(path));
-    if (match) byId('pcode').value = match[0];
-  }
   if (field.id === 'bom_path') {
     if (changed) {
       bomSelection = null;
       bomAnalysis = null;
+      byId('pcode').value = '';
       byId('bom-analysis').open = false;
       byId('bom-source-list').replaceChildren();
       byId('bom-output-list').replaceChildren();
+    }
+    if (path && !byId('pcode').value.trim()) {
+      const match = /^[a-z0-9]{3,12}/i.exec(basename(path));
+      if (match) byId('pcode').value = match[0];
     }
     refreshBomAnalysis();
   }
@@ -1545,7 +1546,14 @@ async function savePresetOptions(key, options) {
     }
   }
   if (bridge()?.mail_set_preset_options) {
-    const res = await bridge().mail_set_preset_options(key, clean);
+    let res;
+    try {
+      res = await bridge().mail_set_preset_options(key, clean);
+    } catch {
+      renderMailPresetItems();
+      toast('儲存常用清單失敗，請確認本機檔案權限。', 'warning');
+      return false;
+    }
     if (res?.success === false) {
       renderMailPresetItems();
       toast('儲存常用清單失敗，請確認本機檔案權限。', 'warning');
@@ -1701,8 +1709,8 @@ function initMailModule() {
   }
   byId('mail-template-select').addEventListener('change', event => {
     mailState.draft.templateId = event.target.value;
-    saveMailDraftToStorage();
     renderMailCompose({ keepCurrentRcpt: false });
+    saveMailDraftToStorage();
   });
   byId('mail-compose-to').addEventListener('input', event => {
     mailState.draft.to = event.target.value;
@@ -1724,8 +1732,8 @@ function initMailModule() {
     mailState.draft.cc = '';
     mailState.draft.attachments = [];
     mailState.draft.lastVendorEmails = [];
+    renderMailCompose({ keepCurrentRcpt: true });
     saveMailDraftToStorage();
-    renderMailCompose({ keepCurrentRcpt: false });
     toast('已清空草稿內容。');
   });
 
@@ -1734,8 +1742,12 @@ function initMailModule() {
       toast('請在 Partvera Windows 視窗中選取附件。');
       return;
     }
-    const files = await bridge().mail_browse_attachments();
-    addMailAttachments(files);
+    try {
+      const files = await bridge().mail_browse_attachments();
+      addMailAttachments(files);
+    } catch {
+      toast('選取附件失敗，請再試一次。', 'warning');
+    }
   };
   byId('mail-attach-browse').addEventListener('click', browseAtt);
   const drop = byId('mail-attach-dropzone');
@@ -1833,7 +1845,14 @@ function initMailModule() {
   enableDragReorder(byId('mail-tpl-list'), async orderedIds => {
     const byIdMap = new Map(mailState.templates.map(t => [t.id, t]));
     if (bridge()?.mail_reorder_templates) {
-      const res = await bridge().mail_reorder_templates(orderedIds);
+      let res;
+      try {
+        res = await bridge().mail_reorder_templates(orderedIds);
+      } catch {
+        renderMailTemplateList();
+        toast('儲存範本排序失敗。', 'warning');
+        return;
+      }
       if (res?.success === false) {
         renderMailTemplateList();
         toast('儲存範本排序失敗。', 'warning');
@@ -1952,7 +1971,14 @@ function initMailModule() {
   // 供應商通訊錄與拖移排序（與常用清單「供應商」共用順序）
   enableDragReorder(byId('mail-contact-list'), async orderedVendors => {
     if (bridge()?.mail_reorder_vendors) {
-      const res = await bridge().mail_reorder_vendors(orderedVendors);
+      let res;
+      try {
+        res = await bridge().mail_reorder_vendors(orderedVendors);
+      } catch {
+        renderMailContactList();
+        toast('儲存供應商排序失敗。', 'warning');
+        return;
+      }
       if (res?.success === false) {
         renderMailContactList();
         toast('儲存供應商排序失敗。', 'warning');
@@ -2024,23 +2050,31 @@ function initMailModule() {
       toast('請在 Partvera Windows 視窗中匯出設定。');
       return;
     }
-    const res = await bridge().mail_export_json();
-    if (res?.cancelled) return;
-    if (res?.success) toast('已匯出郵件設定檔。');
-    else toast(res?.message || '匯出失敗。', 'warning');
+    try {
+      const res = await bridge().mail_export_json();
+      if (res?.cancelled) return;
+      if (res?.success) toast('已匯出郵件設定檔。');
+      else toast(res?.message || '匯出失敗。', 'warning');
+    } catch {
+      toast('匯出郵件設定失敗。', 'warning');
+    }
   });
   byId('mail-btn-import').addEventListener('click', async () => {
     if (!bridge()?.mail_import_json) {
       toast('請在 Partvera Windows 視窗中匯入設定。');
       return;
     }
-    const res = await bridge().mail_import_json();
-    if (res?.cancelled) return;
-    if (res?.success && res.data) {
-      applyLoadedMailData(res.data);
-      toast(res.message || '已匯入郵件設定。');
-    } else {
-      toast(res?.message || '匯入失敗。', 'warning');
+    try {
+      const res = await bridge().mail_import_json();
+      if (res?.cancelled) return;
+      if (res?.success && res.data) {
+        applyLoadedMailData(res.data);
+        toast(res.message || '已匯入郵件設定。');
+      } else {
+        toast(res?.message || '匯入失敗。', 'warning');
+      }
+    } catch {
+      toast('匯入郵件設定失敗。', 'warning');
     }
   });
 
@@ -2058,9 +2092,13 @@ function initializeWorkspace() {
       toast('請在 Partvera Windows 視窗中開啟使用說明書，或直接開啟 Partvera_使用說明書.html。');
       return;
     }
-    const res = await bridge().open_user_manual();
-    if (!res?.success) {
-      toast(res?.message || '找不到使用說明書檔案（Partvera_使用說明書.html）。', 'warning');
+    try {
+      const res = await bridge().open_user_manual();
+      if (!res?.success) {
+        toast(res?.message || '找不到使用說明書檔案（Partvera_使用說明書.html）。', 'warning');
+      }
+    } catch {
+      toast('開啟使用說明書失敗，請直接開啟 Partvera_使用說明書.html。', 'warning');
     }
   });
   byId('btn-open-folder').addEventListener('click', () => openOutputFolder());

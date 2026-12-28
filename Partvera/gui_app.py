@@ -28,16 +28,17 @@ class UTF8Logger:
         self.window = None
 
     def write(self, msg):
-        if self.log_file:
-            self.log_file.write(msg)
-            self.log_file.flush()
-        if msg:
-            with self.lock:
+        with self.lock:
+            if self.log_file:
+                self.log_file.write(msg)
+                self.log_file.flush()
+            if msg:
                 self.queue.append(msg)
 
     def flush(self):
-        if self.log_file:
-            self.log_file.flush()
+        with self.lock:
+            if self.log_file:
+                self.log_file.flush()
 
     def isatty(self):
         return False
@@ -623,6 +624,8 @@ if __name__ == '__main__':
         if worker and worker.is_alive():
             ce_toolbox.STOP_FLAG.set()
             worker.join(timeout=5.0)
+            if worker.is_alive():
+                print("[警告] 背景 Excel 作業尚未結束，程式將等待目前存檔或中斷流程完成後再關閉。", flush=True)
 
     window.events.closing += on_window_closing
 

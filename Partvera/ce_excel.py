@@ -277,13 +277,16 @@ def _drawing_anchors(archive, drawing, members):
     }
     for anchor in _xml_fromstring(archive.read(drawing)):
         row = anchor.findtext(".//xdr:from/xdr:row", namespaces=_XML_NS)
-        blip = anchor.find(".//a:blip", _XML_NS)
-        media_name = images.get(blip.get(f"{{{_XML_NS['r']}}}embed")) if blip is not None else None
-        if row is not None and media_name:
-            try:
-                yield int(row) + 1, media_name  # OpenXML 列號由 0 開始。
-            except ValueError:
-                continue
+        if row is None:
+            continue
+        try:
+            excel_row = int(row) + 1  # OpenXML 列號由 0 開始。
+        except ValueError:
+            continue
+        for blip in anchor.findall(".//a:blip", _XML_NS):
+            media_name = images.get(blip.get(f"{{{_XML_NS['r']}}}embed"))
+            if media_name:
+                yield excel_row, media_name
 
 
 def extract_sheet_images_by_row(xlsx_path: str, target_dir: str = None, *, sheet_names=None) -> tuple[dict, str]:
@@ -346,8 +349,9 @@ def extract_sheet_images_by_row(xlsx_path: str, target_dir: str = None, *, sheet
 
 def add_sheet_hyperlink(cell, target_sheet_name: str, target_cell: str = "A1", text_to_display: str = None) -> None:
     """在儲存格寫入連往指定工作表的內部超連結，若 COM 呼叫失敗則自動降級為 Excel HYPERLINK 公式"""
-    display = text_to_display if text_to_display is not None else str(cell.value or target_sheet_name)
-    sub_address = f"'{target_sheet_name}'!{target_cell}"
+    display = str(text_to_display if text_to_display is not None else (cell.value or target_sheet_name))
+    escaped_sheet = str(target_sheet_name).replace("'", "''")
+    sub_address = f"'{escaped_sheet}'!{target_cell}"
     try:
         cell.api.Hyperlinks.Add(
             Anchor=cell.api,
@@ -357,7 +361,9 @@ def add_sheet_hyperlink(cell, target_sheet_name: str, target_cell: str = "A1", t
         )
     except Exception:
         try:
-            cell.formula = f'=HYPERLINK("#{sub_address}", "{display}")'
+            escaped_addr = sub_address.replace('"', '""')
+            escaped_display = display.replace('"', '""')
+            cell.formula = f'=HYPERLINK("#{escaped_addr}", "{escaped_display}")'
         except Exception as fe:
             logging.warning(f"寫入超連結失敗 ({sub_address}): {fe}")
 
