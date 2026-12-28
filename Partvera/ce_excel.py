@@ -36,7 +36,13 @@ def set_excel_alerts(app, enabled):
 
 
 def close_excel(app, *books, restore=()):
-    """逐一關閉活頁簿，再還原 Excel 設定並結束該執行個體。"""
+    """先在仍有活頁簿開啟時還原計算模式，再逐一關閉活頁簿、還原其餘設定並結束 Excel。"""
+    defaults = {"screen_updating": True, "calculation": "automatic", "display_alerts": True}
+    if app is not None and "calculation" in restore and any(book is not None for book in books):
+        try:
+            app.calculation = defaults["calculation"]
+        except Exception:
+            pass
     for book in books:
         try:
             if book is not None:
@@ -45,8 +51,9 @@ def close_excel(app, *books, restore=()):
             pass
     if app is None:
         return
-    defaults = {"screen_updating": True, "calculation": "automatic", "display_alerts": True}
     for setting in restore:
+        if setting == "calculation":
+            continue
         if setting == "alerts":
             set_excel_alerts(app, True)
         else:
@@ -131,28 +138,43 @@ def batch_delete_rows(ws, rows_to_delete: list) -> list[int]:
     return sorted(deleted)
 
 
+_CONFLICT_EXACT_NAMES = frozenset({
+    r"\a",
+    "_Key",
+    "_Table1",
+    "Criteria",
+    "Database",
+    "Extract",
+    "_Dist",
+    "_Fill",
+    "_xlnm.Criteria",
+    "_xlnm.Database",
+    "_xlnm.Extract",
+})
+
+
+def _is_conflict_defined_name(name_str: str) -> bool:
+    """判斷是否為 Excel 複製分頁時常見的衝突／遺留定義名稱，避免誤刪使用者自訂名稱。"""
+    base_name = name_str.rsplit("!", 1)[-1]
+    return base_name in _CONFLICT_EXACT_NAMES or base_name.startswith(r"\a")
+
+
 def clean_defined_names(wb, verbose: bool = False) -> int:
     """清理活頁簿中損壞參照與衝突的定義名稱"""
     deleted_count = 0
-    try:
-        if wb.api.Names.Count > 0:
-            logging.info(f"開始清理活頁簿 {wb.name} 的衝突定義名稱")
-            for name in list(wb.api.Names):
-                try:
-                    name_str = name.Name
-                    refers_to = name.RefersTo
-                    is_invalid = "#REF!" in refers_to
-                    is_conflict_prone = any(
-                        k in name_str
-                        for k in [r"\a", "_Key", "_Table1", "Criteria", "Database", "Extract", "_Dist", "_Fill"]
-                    )
-                    if is_invalid or is_conflict_prone:
-                        name.Delete()
-                        deleted_count += 1
-                except Exception as ne:
-                    logging.debug(f"刪除單個定義名稱失敗: {ne}")
-    except Exception as e:
-        logging.warning(f"清理定義名稱過程發生錯誤: {e}")
+    names_collection = wb.api.Names
+    if names_collection.Count > 0:
+        logging.info(f"開始清理活頁簿 {wb.name} 的衝突定義名稱")
+        for name in list(names_collection):
+            try:
+                name_str = str(name.Name or "")
+                refers_to = str(name.RefersTo or "")
+                is_invalid = "#REF!" in refers_to
+                if is_invalid or _is_conflict_defined_name(name_str):
+                    name.Delete()
+                    deleted_count += 1
+            except Exception as ne:
+                logging.debug(f"刪除單個定義名稱失敗: {ne}")
     return deleted_count
 
 

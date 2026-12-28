@@ -1544,14 +1544,15 @@ async function savePresetOptions(key, options) {
       clean.push(text);
     }
   }
-  mailState.presets[key] = clean;
   if (bridge()?.mail_set_preset_options) {
     const res = await bridge().mail_set_preset_options(key, clean);
     if (res?.success === false) {
+      renderMailPresetItems();
       toast('儲存常用清單失敗，請確認本機檔案權限。', 'warning');
       return false;
     }
   }
+  mailState.presets[key] = clean;
   if (key === '供應商') {
     const orderedContacts = {};
     for (const v of clean) {
@@ -1831,14 +1832,15 @@ function initMailModule() {
   // 範本管理與拖移排序
   enableDragReorder(byId('mail-tpl-list'), async orderedIds => {
     const byIdMap = new Map(mailState.templates.map(t => [t.id, t]));
-    mailState.templates = orderedIds.map(id => byIdMap.get(id)).filter(Boolean);
     if (bridge()?.mail_reorder_templates) {
       const res = await bridge().mail_reorder_templates(orderedIds);
       if (res?.success === false) {
+        renderMailTemplateList();
         toast('儲存範本排序失敗。', 'warning');
         return;
       }
     }
+    mailState.templates = orderedIds.map(id => byIdMap.get(id)).filter(Boolean);
     renderMailCompose({ keepCurrentRcpt: true });
     toast('已更新範本順序。');
   });
@@ -1949,14 +1951,15 @@ function initMailModule() {
 
   // 供應商通訊錄與拖移排序（與常用清單「供應商」共用順序）
   enableDragReorder(byId('mail-contact-list'), async orderedVendors => {
-    mailState.presets['供應商'] = orderedVendors;
     if (bridge()?.mail_reorder_vendors) {
       const res = await bridge().mail_reorder_vendors(orderedVendors);
       if (res?.success === false) {
+        renderMailContactList();
         toast('儲存供應商排序失敗。', 'warning');
         return;
       }
     }
+    mailState.presets['供應商'] = orderedVendors;
     renderMailPresetList();
     if (mailState.selectedPreset === '供應商') renderMailPresetItems();
     renderMailComposeVars();

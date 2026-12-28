@@ -156,15 +156,18 @@ class SettingsStore:
         with self._lock:
             if not isinstance(patch, dict):
                 return {"success": False, "message": "設定格式錯誤"}
+            next_data = copy.deepcopy(self.data)
             for key, value in patch.items():
                 if key == "schema_version":
                     continue
                 if value is None:
-                    self.data.pop(key, None)
+                    next_data.pop(key, None)
                 else:
-                    self.data[key] = value
-            self.data["schema_version"] = SCHEMA_VERSION
-            ok = _atomic_write_json(self.filepath, self.data)
+                    next_data[key] = copy.deepcopy(value)
+            next_data["schema_version"] = SCHEMA_VERSION
+            ok = _atomic_write_json(self.filepath, next_data)
+            if ok:
+                self.data = next_data
             return {"success": ok, "data": copy.deepcopy(self.data)}
 
 
@@ -259,6 +262,14 @@ class MailDataManager:
                 _backup_corrupt_file(self.filepath)
                 self.data = copy.deepcopy(DEFAULT_MAIL_DATA)
 
+    def _commit(self, next_data: dict[str, Any]) -> bool:
+        """先原子寫入磁碟，成功後才更新記憶體狀態。"""
+        next_data["schema_version"] = SCHEMA_VERSION
+        if _atomic_write_json(self.filepath, next_data):
+            self.data = next_data
+            return True
+        return False
+
     def save(self) -> bool:
         """以唯一暫存檔原子寫入郵件設定檔。"""
         with self._lock:
@@ -292,25 +303,27 @@ class MailDataManager:
                 "cc": cc or "",
                 "body": body or "",
             }
+            next_data = copy.deepcopy(self.data)
             if template_id:
-                for item in self.data["templates"]:
+                for item in next_data["templates"]:
                     if item.get("id") == template_id:
                         item.update(payload)
-                        saved = self.save()
+                        saved = self._commit(next_data)
                         return {"success": saved, "id": template_id, **({} if saved else {"message": "無法寫入設定檔。"})}
             new_id = f"tpl_{int(time.time() * 1000)}"
-            while any(item.get("id") == new_id for item in self.data["templates"]):
+            while any(item.get("id") == new_id for item in next_data["templates"]):
                 new_id += "_1"
-            self.data["templates"].append({"id": new_id, **payload})
-            saved = self.save()
+            next_data["templates"].append({"id": new_id, **payload})
+            saved = self._commit(next_data)
             return {"success": saved, "id": new_id, **({} if saved else {"message": "無法寫入設定檔。"})}
 
     def delete_template(self, template_id: str) -> bool:
         with self._lock:
-            before = len(self.data["templates"])
-            self.data["templates"] = [t for t in self.data["templates"] if t.get("id") != template_id]
-            if len(self.data["templates"]) < before:
-                return self.save()
+            next_data = copy.deepcopy(self.data)
+            before = len(next_data["templates"])
+            next_data["templates"] = [t for t in next_data["templates"] if t.get("id") != template_id]
+            if len(next_data["templates"]) < before:
+                return self._commit(next_data)
             return False
 
     def duplicate_template(self, template_id: str) -> str | None:
@@ -330,56 +343,62 @@ class MailDataManager:
 
     def reorder_templates(self, ordered_ids: list[str]) -> bool:
         with self._lock:
-            by_id = {t["id"]: t for t in self.data["templates"]}
+            next_data = copy.deepcopy(self.data)
+            by_id = {t["id"]: t for t in next_data["templates"]}
             reordered = [by_id.pop(tid) for tid in ordered_ids if tid in by_id]
-            reordered.extend(t for t in self.data["templates"] if t["id"] in by_id)
-            self.data["templates"] = reordered
-            return self.save()
+            reordered.extend(t for t in next_data["templates"] if t["id"] in by_id)
+            next_data["templates"] = reordered
+            return self._commit(next_data)
 
     def set_preset_options(self, var_name: str, options: list[str]) -> bool:
         with self._lock:
             clean_var = (var_name or "").strip()
             if not clean_var:
                 return False
-            self.data["presets"][clean_var] = _dedupe_strings(options or [])
+            next_data = copy.deepcopy(self.data)
+            next_data["presets"][clean_var] = _dedupe_strings(options or [])
             if clean_var == VENDOR_PRESET_KEY:
-                self._sync_vendors_dict(self.data, prune_removed_contacts=True)
-            return self.save()
+                self._sync_vendors_dict(next_data, prune_removed_contacts=True)
+            return self._commit(next_data)
 
     def delete_preset(self, var_name: str) -> bool:
         with self._lock:
             if var_name == VENDOR_PRESET_KEY or var_name not in self.data["presets"]:
                 return False
-            del self.data["presets"][var_name]
-            return self.save()
+            next_data = copy.deepcopy(self.data)
+            del next_data["presets"][var_name]
+            return self._commit(next_data)
 
     def set_vendor_contact(self, vendor_name: str, emails: str) -> bool:
         with self._lock:
             clean_name = (vendor_name or "").strip()
             if not clean_name:
                 return False
-            self.data["contacts"][clean_name] = (emails or "").strip()
-            self._sync_vendors_dict(self.data)
-            return self.save()
+            next_data = copy.deepcopy(self.data)
+            next_data["contacts"][clean_name] = (emails or "").strip()
+            self._sync_vendors_dict(next_data)
+            return self._commit(next_data)
 
     def delete_vendor_contact(self, vendor_name: str) -> bool:
         with self._lock:
             if vendor_name in self.data["contacts"]:
-                del self.data["contacts"][vendor_name]
-                return self.save()
+                next_data = copy.deepcopy(self.data)
+                del next_data["contacts"][vendor_name]
+                return self._commit(next_data)
             return False
 
     def reorder_vendors(self, ordered_vendors: list[str]) -> bool:
         with self._lock:
-            current = self.data["presets"].get(VENDOR_PRESET_KEY, [])
+            next_data = copy.deepcopy(self.data)
+            current = next_data["presets"].get(VENDOR_PRESET_KEY, [])
             clean_order = _dedupe_strings(ordered_vendors or [])
-            merged = [v for v in clean_order if v in current or v in self.data["contacts"]]
+            merged = [v for v in clean_order if v in current or v in next_data["contacts"]]
             for v in current:
                 if v not in merged:
                     merged.append(v)
-            self.data["presets"][VENDOR_PRESET_KEY] = merged
-            self._sync_vendors_dict(self.data)
-            return self.save()
+            next_data["presets"][VENDOR_PRESET_KEY] = merged
+            self._sync_vendors_dict(next_data)
+            return self._commit(next_data)
 
     def export_json(self, dest_path: str) -> bool:
         with self._lock:
@@ -412,8 +431,8 @@ class MailDataManager:
             if "contacts" in loaded and not isinstance(loaded["contacts"], dict):
                 return False, "JSON 格式錯誤：contacts 必須為物件。"
 
-            self.data = self._normalize_data(loaded)
-            if not self.save():
+            next_data = self._normalize_data(loaded)
+            if not self._commit(next_data):
                 return False, "無法寫入設定檔，請檢查權限或磁碟空間。"
             return True, "已成功匯入郵件範本與通訊錄設定。"
 
@@ -452,8 +471,10 @@ class OutlookService:
             resolved_attachments.append(abs_path)
 
         outlook_app = mail = inspector = doc = None
+        coinit = False
         try:
             pythoncom.CoInitialize()
+            coinit = True
             try:
                 outlook_app = win32com.client.GetActiveObject("Outlook.Application")
             except Exception:
@@ -520,7 +541,8 @@ class OutlookService:
             inspector = None
             mail = None
             outlook_app = None
-            try:
-                pythoncom.CoUninitialize()
-            except Exception:
-                pass
+            if coinit:
+                try:
+                    pythoncom.CoUninitialize()
+                except Exception:
+                    pass

@@ -396,8 +396,11 @@ def clean_defined_names_logic(test_plan_path=None) -> None:
         check_interrupt()
         deleted_count = clean_defined_names(wb, verbose=True)
         check_interrupt()
-        wb.save()
-        print(f"\n🎉 清理完成！共刪除了 {deleted_count} 個損壞或衝突的定義名稱。")
+        if deleted_count > 0:
+            wb.save()
+            print(f"\n🎉 清理完成！共刪除了 {deleted_count} 個損壞或衝突的定義名稱。")
+        else:
+            print("\n✅ 檢查完成！未發現損壞或衝突的定義名稱（未修改原檔案）。")
         return target_file
     except KeyboardInterrupt:
         print("\n🛑 偵測到中斷指令，已取消清理並關閉檔案（原檔未更動）。")
@@ -1040,6 +1043,8 @@ def split_by_supplier_logic(test_plan_path=None):
 
         # 第二階段：透過實體檔案複製後進行篩除
         used_filenames = set()
+        succeeded_vendors = []
+        failed_vendors = []
         for v_idx, vendor in enumerate(sorted_vendors):
             check_interrupt()
             print(f"\n🚀 ({v_idx+1}/{len(sorted_vendors)}) 處理供應商檔案: [{vendor}]")
@@ -1065,129 +1070,147 @@ def split_by_supplier_logic(test_plan_path=None):
 
             try:
                 check_interrupt()
-                app.calculation = "manual"
                 shutil.copy(target_file, new_filepath)
                 current_new_filepath = new_filepath
                 new_wb = app.books.open(new_filepath, update_links=False)
-            except KeyboardInterrupt:
-                raise
-            except Exception as e:
-                log_error(f"無法開啟供應商檔案 [{vendor}] (可能路徑過長或檔案被鎖定): {e}")
-                current_new_filepath = None
-                continue
+                # Excel COM 禁止在沒有任何開啟活頁簿時設定 Application.Calculation
+                app.calculation = "manual"
 
-            sheets_to_keep = list(fixed_sheet_names)
+                sheets_to_keep = list(fixed_sheet_names)
 
-            for sheet_name, meta in sheet_meta.items():
-                check_interrupt()
-                try:
-                    ws_new = new_wb.sheets[sheet_name]
-                except Exception:
-                    continue
+                for sheet_name, meta in sheet_meta.items():
+                    check_interrupt()
+                    try:
+                        ws_new = new_wb.sheets[sheet_name]
+                    except Exception:
+                        continue
 
-                vendor_col, data_start_row, last_r = meta
+                    vendor_col, data_start_row, last_r = meta
 
-                has_vendor_data = False
-                if last_r >= data_start_row:
-                    # ── Step 1：預掃描，分類列 (效能優化：批次讀取與延遲判斷)
-                    vendor_rows = set()
-                    rows_to_delete = set()
+                    has_vendor_data = False
+                    if last_r >= data_start_row:
+                        # ── Step 1：預掃描，分類列 (效能優化：批次讀取與延遲判斷)
+                        vendor_rows = set()
+                        rows_to_delete = set()
 
-                    cv_values = read_column(ws_new, vendor_col, data_start_row, last_r)
+                        cv_values = read_column(ws_new, vendor_col, data_start_row, last_r)
 
-                    for idx, cv in enumerate(cv_values):
-                        check_interrupt()
-                        r_scan = data_start_row + idx
-                        cv_str = str(cv).strip() if cv else ""
+                        for idx, cv in enumerate(cv_values):
+                            check_interrupt()
+                            r_scan = data_start_row + idx
+                            cv_str = str(cv).strip() if cv else ""
 
-                        if cv_str == vendor and not _row_hidden(ws_new, r_scan):
-                            vendor_rows.add(r_scan)
-                            has_vendor_data = True
-                        else:
-                            rows_to_delete.add(r_scan)
+                            if cv_str == vendor and not _row_hidden(ws_new, r_scan):
+                                vendor_rows.add(r_scan)
+                                has_vendor_data = True
+                            else:
+                                rows_to_delete.add(r_scan)
 
-                    # ── Step 2：掃描所有 shapes，建立對照表 (效能優化：預先批次讀取 row_bounds)
-                    _, bounds = _row_geometry(ws_new, data_start_row, last_r)
-                    row_to_shapes = _shape_rows(
-                        ws_new, bounds, lambda kind: kind != 17, start=data_start_row, end=last_r
-                    )
+                        # ── Step 2：掃描所有 shapes，建立對照表 (效能優化：預先批次讀取 row_bounds)
+                        _, bounds = _row_geometry(ws_new, data_start_row, last_r)
+                        row_to_shapes = _shape_rows(
+                            ws_new, bounds, lambda kind: kind != 17, start=data_start_row, end=last_r
+                        )
 
-                    # ── Step 3：設所有 tracked shapes 為 Placement=3
-                    for shp_list in row_to_shapes.values():
-                        for shp_obj in shp_list:
-                            try:
-                                shp_obj.api.Placement = 3  # xlFreeFloating
-                            except Exception:
-                                pass
-
-                    # ── Step 4：手動刪除「刪除列」的 shapes
-                    for matched_row, shp_list in row_to_shapes.items():
-                        if matched_row in rows_to_delete:
+                        # ── Step 3：設所有 tracked shapes 為 Placement=3
+                        for shp_list in row_to_shapes.values():
                             for shp_obj in shp_list:
                                 try:
-                                    shp_obj.delete()
-                                except Exception as de:
-                                    logging.debug(f"刪除列 {matched_row} 圖片失敗: {de}")
+                                    shp_obj.api.Placement = 3  # xlFreeFloating
+                                except Exception:
+                                    pass
 
-                    # ── Step 5：刪除非供應商列並保留實際成功刪除的列號
-                    check_interrupt()
-                    deleted_rows = batch_delete_rows(ws_new, sorted(rows_to_delete))
+                        # ── Step 4：手動刪除「刪除列」的 shapes
+                        for matched_row, shp_list in row_to_shapes.items():
+                            if matched_row in rows_to_delete:
+                                for shp_obj in shp_list:
+                                    try:
+                                        shp_obj.delete()
+                                    except Exception as de:
+                                        logging.debug(f"刪除列 {matched_row} 圖片失敗: {de}")
 
-                    overall_progress = (v_idx + 1) / len(sorted_vendors)
-                    report_progress(int(overall_progress * 1000), 1000, prefix=f"  整體進度 [{ws_new.name}]:", suffix="完成")
-
-                    # ── Step 6：預快取 1..29 欄水平座標後精確重定位存活圖片
-                    col_bounds = []
-                    if any(orig_row in row_to_shapes for orig_row in vendor_rows):
-                        for col_check in range(1, 30):
-                            cell_chk = ws_new.cells(1, col_check)
-                            c_l = cell_chk.left
-                            col_bounds.append((col_check, c_l, c_l + cell_chk.width))
-
-                    for orig_row in sorted(vendor_rows):
+                        # ── Step 5：刪除非供應商列並保留實際成功刪除的列號
                         check_interrupt()
-                        if orig_row not in row_to_shapes:
-                            continue
-                        new_row = orig_row - bisect_left(deleted_rows, orig_row)
+                        deleted_rows = batch_delete_rows(ws_new, sorted(rows_to_delete))
+                        if len(deleted_rows) != len(rows_to_delete):
+                            raise RuntimeError(
+                                f"分頁 [{ws_new.name}] 刪除列不完整（預計 {len(rows_to_delete)} 列，實際 {len(deleted_rows)} 列）"
+                            )
 
-                        for shp_obj in row_to_shapes[orig_row]:
-                            try:
-                                shp_left_mid = shp_obj.left + shp_obj.width / 2
-                                target_col = next(
-                                    (col_idx for col_idx, c_l, c_r in col_bounds if c_l <= shp_left_mid < c_r),
-                                    2,
-                                )
-                                target_cell = ws_new.cells(new_row, target_col)
-                                resize_and_center_picture(shp_obj, target_cell, placement=1)
-                            except Exception as re_e:
-                                logging.warning(f"[{vendor}] 圖片重定位失敗 (row{orig_row}→{new_row}): {re_e}")
+                        overall_progress = (v_idx + 1) / len(sorted_vendors)
+                        report_progress(int(overall_progress * 1000), 1000, prefix=f"  整體進度 [{ws_new.name}]:", suffix="完成")
 
-                if has_vendor_data:
-                    sheets_to_keep.append(ws_new.name)
+                        # ── Step 6：預快取 1..29 欄水平座標後精確重定位存活圖片
+                        col_bounds = []
+                        if any(orig_row in row_to_shapes for orig_row in vendor_rows):
+                            for col_check in range(1, 30):
+                                cell_chk = ws_new.cells(1, col_check)
+                                c_l = cell_chk.left
+                                col_bounds.append((col_check, c_l, c_l + cell_chk.width))
 
-            # 刪除其他不相干的 sheet
-            sheet_names_to_delete = [s.name for s in new_wb.sheets if s.name not in sheets_to_keep]
-            for s_keep in sheets_to_keep:
-                try: new_wb.sheets[s_keep].api.Visible = -1
-                except Exception: pass
+                        for orig_row in sorted(vendor_rows):
+                            check_interrupt()
+                            if orig_row not in row_to_shapes:
+                                continue
+                            new_row = orig_row - bisect_left(deleted_rows, orig_row)
 
-            for s_name in sheet_names_to_delete:
-                try:
-                    new_wb.sheets[s_name].delete()
-                except Exception as e:
-                    logging.warning(f"刪除分頁 {s_name} 失敗: {e}")
+                            for shp_obj in row_to_shapes[orig_row]:
+                                try:
+                                    shp_left_mid = shp_obj.left + shp_obj.width / 2
+                                    target_col = next(
+                                        (col_idx for col_idx, c_l, c_r in col_bounds if c_l <= shp_left_mid < c_r),
+                                        2,
+                                    )
+                                    target_cell = ws_new.cells(new_row, target_col)
+                                    resize_and_center_picture(shp_obj, target_cell, placement=1)
+                                except Exception as re_e:
+                                    logging.warning(f"[{vendor}] 圖片重定位失敗 (row{orig_row}→{new_row}): {re_e}")
 
-            try:
+                    if has_vendor_data:
+                        sheets_to_keep.append(ws_new.name)
+
+                # 刪除其他不相干的 sheet
+                sheet_names_to_delete = [s.name for s in new_wb.sheets if s.name not in sheets_to_keep]
+                for s_keep in sheets_to_keep:
+                    try: new_wb.sheets[s_keep].api.Visible = -1
+                    except Exception: pass
+
+                for s_name in sheet_names_to_delete:
+                    try:
+                        new_wb.sheets[s_name].delete()
+                    except Exception as e:
+                        raise RuntimeError(f"刪除無關分頁 [{s_name}] 失敗: {e}") from e
+
                 check_interrupt()
                 app.calculation = "automatic"
                 new_wb.save()
                 new_wb.close()
                 new_wb = None
                 current_new_filepath = None
+                succeeded_vendors.append(vendor)
             except KeyboardInterrupt:
                 raise
             except Exception as e:
-                log_error(f"儲存供應商檔案失敗 [{vendor}]: {e}")
+                log_error(f"處理供應商檔案 [{vendor}] 失敗: {e}")
+                if new_wb is not None:
+                    try:
+                        new_wb.close()
+                    except Exception:
+                        pass
+                    new_wb = None
+                _remove_partial_output(current_new_filepath)
+                current_new_filepath = None
+                failed_vendors.append((vendor, str(e)))
+
+        if not succeeded_vendors:
+            detail = "；".join(f"{v}: {err}" for v, err in failed_vendors)
+            raise RuntimeError(f"所有供應商（{len(failed_vendors)} 家）拆分均失敗：{detail}")
+        if failed_vendors:
+            failed_names = "、".join(v for v, _ in failed_vendors)
+            raise RuntimeError(
+                f"部分供應商拆分失敗（成功 {len(succeeded_vendors)} 家，失敗 {len(failed_vendors)} 家：{failed_names}）；"
+                f"已產出的檔案位於：{output_dir}"
+            )
 
         print(f"\n\n🎉 拆分全數成功！檔案已儲存至: {output_dir}")
         return output_dir
@@ -1358,12 +1381,8 @@ def generate_test_grouping_logic(test_plan_path=None):
                 "col_to_template_row": col_to_template_row
             }
 
-        # 產出新分組前，清除舊的 Group 分頁以避免重複
-        for sht in [sheet for sheet in wb.sheets if re.match(r'^Group[_ ]\d+$', sheet.name, re.IGNORECASE)]:
-            try:
-                sht.delete()
-            except Exception:
-                pass
+        if not sheet_configs:
+            raise ValueError("找不到任何包含料號標頭的資料工作表，已取消分組並保留原檔案。")
 
         groups = {}
         for s_name, config in sheet_configs.items():
@@ -1374,6 +1393,8 @@ def generate_test_grouping_logic(test_plan_path=None):
             h_row = config["header_row"]
             num_data_rows = last_row - h_row
             if num_data_rows <= 0:
+                continue
+            if not config["col_to_template_row"]:
                 continue
 
             # 效能極限優化：先一次性以 2D Array 讀入整片資料，在記憶體中快速剪枝空值
@@ -1413,6 +1434,16 @@ def generate_test_grouping_logic(test_plan_path=None):
                         "pn": get_clean_text(ds.cells(r, col_pn), value=r_data[col_pn - 1]),
                         "drawing": get_clean_text(ds.cells(r, col_drawing), value=r_data[col_drawing - 1]) if col_drawing else "",
                     })
+
+        if not groups:
+            raise ValueError("未比對到任何有效的零件測項分組，已取消分組並未產出分組檔案。")
+
+        # 產出新分組前，清除舊的 Group 分頁以避免重複
+        for sht in [sheet for sheet in wb.sheets if re.match(r'^Group[_ ]\d+$', sheet.name, re.IGNORECASE)]:
+            try:
+                sht.delete()
+            except Exception:
+                pass
 
         group_idx = 1
         # 改以料件在表單中出現的先後順序 (row_idx) 來決定 Group 的排序，而非測項代碼
@@ -1625,6 +1656,9 @@ def dws_to_test_plan_logic(dws_file_path=None, tp_file_path=None):
             if not tests: continue
             groups.setdefault(frozenset(tests), []).append(part)
 
+        if not groups:
+            raise ValueError("未在 DWS 檔案中比對到任何有效的零件測項，已取消產出並保留原檔案。")
+
         # 4. 生成 Group 分頁
         report_progress(60, 100, prefix="產出 Test Plan Group 分頁")
 
@@ -1670,6 +1704,8 @@ def dws_to_test_plan_logic(dws_file_path=None, tp_file_path=None):
             header_row = -1
 
             for r, row_vals in enumerate(raw_data):
+                col_part = -1
+                col_link = -1
                 if not row_vals: continue
                 for c, val in enumerate(row_vals):
                     s_val = str(val).lower().strip() if val else ""
@@ -1683,6 +1719,8 @@ def dws_to_test_plan_logic(dws_file_path=None, tp_file_path=None):
 
             if col_part != -1 and col_link != -1:
                 max_r = sht.used_range.last_cell.row
+                if max_r < header_row + 2:
+                    continue
                 part_vals = read_column(sht, col_part + 1, header_row + 2, max_r)
 
                 for idx, p_val in enumerate(part_vals):
@@ -1694,7 +1732,7 @@ def dws_to_test_plan_logic(dws_file_path=None, tp_file_path=None):
                     # 第一優先：精確相等比對
                     if p_str in group_mapping:
                         matched_group = group_mapping[p_str]
-                    else:
+                    elif len(p_str) >= 2:
                         # 第二優先：按零件名稱長度由長到短排序進行包含比對，避免短字串搶先誤配
                         for g_part in sorted_parts:
                             if len(g_part) >= 2 and (g_part in p_str or p_str in g_part):

@@ -212,3 +212,72 @@ class TestOutlookService(unittest.TestCase):
         self.assertIn("Line 1<br>&lt;tag&gt;<br><br></div><div>--Signature</div>", fake_mail.HTMLBody)
         self.assertLess(fake_mail.HTMLBody.index("Line 1"), fake_mail.HTMLBody.index("--Signature"))
         fake_pythoncom.CoUninitialize.assert_called_once()
+
+    def test_create_mail_draft_does_not_uninitialize_if_coinitialize_fails(self):
+        fake_pythoncom = SimpleNamespace(
+            CoInitialize=MagicMock(side_effect=RuntimeError("RPC_E_CHANGED_MODE")),
+            CoUninitialize=MagicMock(),
+        )
+        fake_win32_client = SimpleNamespace(
+            GetActiveObject=MagicMock(),
+            Dispatch=MagicMock(),
+        )
+        fake_win32com = SimpleNamespace(client=fake_win32_client)
+
+        with patch.dict(sys.modules, {"pythoncom": fake_pythoncom, "win32com": fake_win32com, "win32com.client": fake_win32_client}):
+            ok, msg = OutlookService.create_mail_draft("Subj", "Body")
+
+        self.assertFalse(ok)
+        self.assertIn("RPC_E_CHANGED_MODE", msg)
+        fake_pythoncom.CoUninitialize.assert_not_called()
+
+
+class TestPersistenceRollbackOnWriteFailure(unittest.TestCase):
+    def test_settings_store_update_does_not_mutate_memory_on_write_failure(self):
+        with TemporaryDirectory() as tmp:
+            settings_path = Path(tmp) / "settings.json"
+            store = SettingsStore(filepath=str(settings_path))
+            self.assertTrue(store.update({"theme": "light", "keep": {"a": 1}})["success"])
+            before = store.get()
+
+            with patch("ce_mail._atomic_write_json", return_value=False):
+                res = store.update({"theme": "dark", "keep": {"a": 2}, "extra": True})
+
+            self.assertFalse(res["success"])
+            self.assertEqual(res["data"], before)
+            self.assertEqual(store.get(), before)
+
+    def test_mail_data_manager_mutators_do_not_mutate_memory_on_write_failure(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "mail_templates.json"
+            dm = MailDataManager(filepath=str(target), legacy_path=str(root / "missing.json"))
+            self.assertTrue(dm.set_preset_options(VENDOR_PRESET_KEY, ["V1", "V2"]))
+            self.assertTrue(dm.set_vendor_contact("V1", "v1@x.com"))
+            self.assertTrue(dm.set_preset_options("階段", ["EVT"]))
+            added = dm.save_template(None, "Keep", "Sub", "Body")
+            self.assertTrue(added["success"])
+            existing_id = added["id"]
+            before = dm.get_data()
+
+            import_file = root / "import.json"
+            import_file.write_text(
+                json.dumps({"templates": [], "presets": {VENDOR_PRESET_KEY: ["X"]}, "contacts": {}}),
+                encoding="utf-8",
+            )
+
+            with patch("ce_mail._atomic_write_json", return_value=False):
+                self.assertFalse(dm.save_template(existing_id, "Changed", "S", "B")["success"])
+                self.assertFalse(dm.save_template(None, "New", "S", "B")["success"])
+                self.assertFalse(dm.delete_template(existing_id))
+                self.assertIsNone(dm.duplicate_template(existing_id))
+                self.assertFalse(dm.reorder_templates([existing_id]))
+                self.assertFalse(dm.set_preset_options(VENDOR_PRESET_KEY, ["V1"]))
+                self.assertFalse(dm.delete_preset("階段"))
+                self.assertFalse(dm.set_vendor_contact("V3", "v3@x.com"))
+                self.assertFalse(dm.delete_vendor_contact("V1"))
+                self.assertFalse(dm.reorder_vendors(["V2", "V1"]))
+                ok_imp, _ = dm.import_json(str(import_file))
+                self.assertFalse(ok_imp)
+
+            self.assertEqual(dm.get_data(), before)
